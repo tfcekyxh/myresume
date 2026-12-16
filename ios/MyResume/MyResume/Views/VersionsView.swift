@@ -187,7 +187,8 @@ struct VersionsView: View {
     private func exportVersion(_ version: VersionSummary) async {
         do {
             let detail = try await VersionService.detail(resumeId: resumeId, versionId: version.id)
-            let photo = detail.photo?.data.flatMap { Data(base64Encoded: $0) }
+            var photo: Data?
+            if let base64 = detail.photo?.data { photo = Data(base64Encoded: base64) }
             let bytes = LocalDocxExporter.export(
                 data: detail.snapshot, photoJPEG: photo,
                 fontFamily: FontBridge.detectDocxFont())

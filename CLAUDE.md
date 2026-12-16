@@ -3,7 +3,7 @@
 简历应用：填表 → 自动存草稿 → 手动存版本 → 导出 docx / PDF。
 
 - **主体是 Web 应用**，另有 **iOS 原生版**（SwiftUI，独立分支 `ios-native-app`，代码在 `ios/`）。
-- iOS 版是**原生客户端连现有后端 API**，后端不内嵌进 App；详情见下面「iOS 原生版」章节。
+- iOS 版是**纯本地单机 App**：数据存本机 SQLite、免登录、不联网，导出/导入全部本地完成；详情见下面「iOS 原生版」章节。
 
 ## 文档索引
 
@@ -14,7 +14,7 @@
 | `impl-plan.md` | 分步实施计划（Step 1~20） |
 | `pdf-export-plan.md` | PDF 导出实施方案（Step 17~20 详情） |
 | `demo-recording-plan.md` | 演示动图录制方案与排障记录 |
-| `ios/README.md` | iOS 原生版：架构、编译验证、IPA 下载与迁移替代方案（在 `ios-native-app` 分支） |
+| `ios/README.md` | iOS 原生版：纯本地架构、SQLite/导出实现、编译验证、IPA 下载（在 `ios-native-app` 分支） |
 
 改需求或新增实现约定前，先对应更新这几份文档。
 
@@ -50,12 +50,12 @@ e2e/             Playwright 端到端测试
   .db/           测试专用库文件（不入库）
 demo/            功能演示动图的录制脚本（产物不入库）
   .db/           录制专用库文件（不入库）
-ios/             iOS 原生客户端（SwiftUI，仅 ios-native-app 分支）
+ios/             iOS 原生版（SwiftUI，纯本地单机，仅 ios-native-app 分支）
   README.md       架构、编译验证、IPA 下载与迁移说明
   generate_pbxproj.py  重新生成 project.pbxproj（增删 Swift 文件后必跑）
   scripts/build-ios-ipa.sh  CI 里构建未签名 IPA 的脚本
   MyResume/MyResume.xcodeproj  Xcode 工程（iOS 16 部署目标 + 共享 scheme）
-  MyResume/MyResume/   Swift 源码（Models/Networking/Services/State/Views/Utils）
+  MyResume/MyResume/   Swift 源码（Models/Networking/Services/Storage/State/Views/Utils）
 .github/workflows/ios-build.yml  CI：Linux 静态验证 + macOS 构建 IPA/Release
 playwright.config.ts
 ```
@@ -239,38 +239,58 @@ bun run demo:seed        # 只重建演示账号与基线数据
 
 独立分支，不改动 Web 工程。用 Xcode 打开 `ios/MyResume/MyResume.xcodeproj` 可本地编译；云端 CI 产出可下载的 IPA。
 
-### 架构（为什么后端不进 App）
+### 架构：纯本地单机，不需要服务器
 
-后端是 Bun/Express/SQLite + `bun:sqlite` + `Bun.password` + express-session，这些是服务端运行时能力，iOS 沙盒里没有；会话、限流、版本快照、大模型 Key、邮件 Key 都必须集中留在服务端。因此 **App 只是原生客户端，连现有后端 API**，全部接口路径、数据契约、交互流程与 Web 一致，后端零改动。App 不是浏览器、没有「同源」概念，必须显式配置服务端绝对地址——`AppConfig.baseURL`（UserDefaults，默认 `http://localhost:3000`），设置页可改成局域网 IP 或线上域名。会话用 URLSession 共享 cookie jar 自动持久化 `connect.sid`（30 天 maxAge），与浏览器行为一致；原生请求不带 Origin，服务端 csrf.ts 对「无 Origin」放行，天然兼容。
+用户明确要求 iOS 版不要服务器、不要登录、数据就是本地 SQLite。因此 iOS 版是**完整本地单机 App**，
+不连接 Web 后端，与 Web 端数据不实时互通（靠备份 JSON 手动迁移）。单用户免登录，启动直接进列表。
+所有数据落 `Documents/myresume.sqlite3`（系统 SQLite3，链接 `-lsqlite3`，零第三方依赖）。
 
-### 分层与导航
+**关键设计**：服务层 `Services/APIServices.swift` 的 enum 名与方法签名刻意保留原网络版的样子，
+只把内部实现换成调用 `Storage/` 模块，视图层几乎未动。改本地行为只需动 `Storage/`：
 
-`Models`（对齐 shared schema）→ `Networking`（APIClient + DTO）→ `Services`（语义化接口）→ `State`（AppState 登录态、DraftViewModel 草稿）→ `Views`。导航用 `NavigationStack` + `navigationDestination`，编辑/版本切换用分段控件（等价 Web 的 ResumeTabs）。草稿保存用 1s 防抖 + `scenePhase` 进后台 flush（等价 Web 的 visibilitychange keepalive）。
+- `Storage/LocalDatabase.swift`：唯一数据源，两张表 `resumes`（含当前草稿 JSON + 证件照 base64）与
+  `resume_versions`（只读快照）；提供简历/版本/照片/备份的 CRUD，用 NSLock 保证线程安全。
+- `Storage/LocalDocxExporter.swift`：手写 OOXML（`[Content_Types].xml` / `document.xml` / styles / numbering +
+  照片 drawing），ZIP 用 `Storage/ZipWriter.swift`（stored 免压缩 + CRC32）；版式对齐 shared/style-constants.ts。
+- `Storage/LocalPdfExporter.swift`：CoreGraphics + CoreText（`CTLineDraw`）绘制到 PDF 上下文，用系统字体，不内嵌 TTF。
+- `Storage/LocalResumeParser.swift`：文本 → ResumeData 的规则解析（正则抽手机号/邮箱/性别/年龄、识别章节标题、
+  按序号/项目符号拆要点），替代原 AI 解析；识别不到的字段留空由用户补。
+- 备份改为全量 JSON（`BackupSnapshot`），不再是 .sqlite 文件；邮件发送改为导出 Word 用户自行发送。
 
-### 无法直接迁移的部分 → 原生替代
+时间用 ISO 8601 字符串存库，与 DTO / DateFormatting 保持一致，避免改视图。
 
-浏览器下载 → `UIActivityViewController` 分享到「文件」；`<input type=file>` → `UIDocumentPicker`；canvas 字体探测 → `UIFont.familyNames`；mammoth 解析 docx → 系统 `Compression` + `XMLParser` 提取 `w:t`；pdfjs → 系统 `PDFKit`；localStorage 记住最近简历 → `UserDefaults`（按用户名分键）；dnd-kit 拖拽排序 → 首版未实现（只保留增删）。详见 `ios/README.md` 的对照表。
+### 工程配置踩坑（云端 Xcode 真编译逐个查出来，本地发现不了）
 
-### 工程配置踩坑（都是云端 Xcode 真编译逐个查出来的）
+本机无 Xcode/iOS SDK，权威验证靠 GitHub Actions 的 `macos-15-intel` runner（本账号唯一能分到 runner 的 label；
+`macos-14`/`latest` 报 not supported，`macos-13` 排队取消；参考同级 wordbook-app）。
 
-本机没有 Xcode/iOS SDK，只能做语法解析与 Foundation 层类型检查；**权威验证靠 GitHub Actions 的 macOS runner**。以下错误本地全都发现不了，务必注意：
-
-- **runner label 用 `macos-15-intel`**：本账号 arm64 的 `macos-14`/`macos-latest` 报 `not supported`，`macos-13` 排队后容量不足取消，只有 `macos-15-intel` 能立即分到 runner。参考了同级 `wordbook-app` 的 `.github/workflows/ios-sidestore.yml`。
-- `project.pbxproj` 由 `ios/generate_pbxproj.py` 生成，**增删 Swift 文件后必须重跑**，否则出现「Build input files cannot be found」。主 group 必须带 `path = MyResume`（源码在 `ios/MyResume/MyResume/`，工程在 `ios/MyResume/`），否则 Xcode 在错误目录找文件。不要设置不存在的 `DEVELOPMENT_ASSET_PATHS`，archive 会直接失败。
-- 必须保留共享 scheme `MyResume.xcscheme`，`xcodebuild archive/build` 用 `-scheme` 需要它（原来只有 target，用 `-target` 能 build 但不能 archive 出 IPA）。
-- `Compression` 框架的 Swift API 与 C 宏不同：`compression_algorithm` 是结构体，用 `compression_algorithm(rawValue:)` 构造；SDK **没有** raw-deflate 常量，ZIP 里的 deflate 要前置 2 字节 zlib 头（`0x78 0x01`）后用 `compression_algorithm(rawValue: 0x205)`（ZLIB）流式解压；`compression_stream` 用成员初始化器且指针参数非可选。
-- iOS 16 兼容：toolbar placement 用 `.navigationBarLeading/Trailing`（不是 iOS 17 的 `.topBar*`）。`iOSBridges.swift` 必须 `import SwiftUI`（`UIViewControllerRepresentable` 在里面）。`URL` 不 conform `Identifiable`，`.sheet(item:)` 要改成 `.sheet(isPresented:)` 包装。SwiftUI 单 `ToolbarItem` 闭包有歧义，用 `ToolbarItemGroup`。
-- Linux CI 没有 SwiftUI 模块，Foundation 层类型检查要排除 `State/*.swift`（依赖 `@Published`）；`APIClient.swift` 条件导入 `FoundationNetworking`（Linux 上 URLSession 在该模块，iOS 在 Foundation）。CI 用 `ubuntu-24.04`（`ubuntu-latest` 已映射到不受 setup-swift 支持的版本）。
+- **`ios/generate_pbxproj.py` 是工程的唯一生成器**：增删 Swift 文件后必须改 `FILES` 并重跑，
+  否则「Build input files cannot be found」；新增 group 要同时加进 `GROUP_IDS`/`GROUP_NAMES` 和两处 group 循环。
+  主 group 必须带 `path = MyResume`（源码在 `ios/MyResume/MyResume/`，工程在 `ios/MyResume/`）。
+  **重跑后必须 `plutil -lint MyResume.xcodeproj/project.pbxproj`**——曾因 `OTHER_LDFLAGS` 写成
+  `"$(inherited)", -lsqlite3`（缺括号）导致 Xcode 报「project is damaged」，plutil 能提前发现；
+  正确写法 `("$(inherited)", "-lsqlite3")`。不要设置不存在的 `DEVELOPMENT_ASSET_PATHS`（archive 直接失败）。
+- 必须保留共享 scheme `MyResume.xcscheme`（archive 用 `-scheme` 需要它）。
+- **Linux verify 任务不能 typecheck SQLite/CoreText/PDFKit 相关文件**（Linux 工具链无这些 module），
+  只检查纯 Foundation 的模型/工具/解析器；存储与导出层交给 macOS 真编译。CI 用 `ubuntu-24.04`
+  （`ubuntu-latest` 映射的版本不被 setup-swift 支持）。
+- `Compression` 框架（iOSBridges 的 docx 文本提取仍用）：`compression_algorithm` 是结构体，
+  用 `compression_algorithm(rawValue:)`；SDK 无 raw-deflate 常量，ZIP 的 deflate 要前置 `0x78 0x01`
+  zlib 头后用 `compression_algorithm(rawValue: 0x205)`；`compression_stream` 用成员初始化器、指针非可选。
+- iOS 16 兼容：toolbar 用 `.navigationBarLeading/Trailing`；`iOSBridges.swift` 必须 `import SwiftUI`；
+  `URL` 不 conform `Identifiable`，`.sheet(item:)` 用 `.sheet(isPresented:)` 包装；单 `ToolbarItem` 闭包歧义用 `ToolbarItemGroup`。
+- Swift 5 语言模式坑：`Data(base64Encoded:)` 放在 `optional.flatMap { ... }` 闭包里会类型推断失败
+  （`no exact matches in call to initializer`），改成先 `if let base64 = ... { photo = Data(base64Encoded: base64) }`。
 
 ### E2E UI 测试
 
-- `ios/MyResume/MyResumeUITests/` 有 14 个 XCTest 用例（认证、列表 CRUD、表单草稿、版本、设置）；`Networking/MockAPI.swift`（`#if DEBUG`）用 URLProtocol 内存 mock 拦截 `/api/*`，Release 不含测试后门。
-- CI 只做 `build-for-testing` 编译验证（云端 Intel 模拟器执行会卡死）；本地执行全部用例用 `bash ios/scripts/run-uitests.sh`，可设 `DEST` 指定模拟器。
-- UI 控件必须加 `accessibilityIdentifier`（约定前缀 `login.` / `resume.` / `edit.` / `form.` / `versions.`），否则 E2E 无法稳定定位。
+- `ios/MyResume/MyResumeUITests/` 有 10 个 XCTest 用例（启动免登录直达列表、列表 CRUD、表单草稿、添加条目、版本、设置）。本地版无需 Mock API——测试直接操作真实 App，每个用例独立沙盒，数据通过 UI 新建。
+- CI 只做 `build-for-testing` 编译验证（云端 Intel 模拟器执行 XCUITest 会卡死）；本地执行全部用例用 `bash ios/scripts/run-uitests.sh`，可设 `DEST` 指定模拟器。
+- UI 控件必须加 `accessibilityIdentifier`（约定前缀 `resume.` / `edit.` / `form.` / `versions.`），否则 E2E 无法稳定定位。
 
 ### IPA 产物
 
-CI（push 到 `ios-native-app` 触发）产出**未签名 IPA**（SideStore 可在设备上用用户 Apple ID 重签名安装）：
+CI（push 到 `ios-native-app` 触发）产出**未签名 IPA**（纯本地版，SideStore 可在设备上用用户 Apple ID 重签名安装；当前约 327 KB）：
 
 - 构建脚本 `ios/scripts/build-ios-ipa.sh`：`xcodebuild archive` + 手动打包 `Payload/MyResume.app` 成 zip，附 `.sha256`。
 - 下载：Release `ios-sidestore-latest`（`https://github.com/tfcekyxh/myresume/releases/tag/ios-sidestore-latest`），或对应运行的 Artifacts `MyResume-sidestore-ipa`。

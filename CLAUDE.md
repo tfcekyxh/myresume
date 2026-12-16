@@ -262,6 +262,12 @@ bun run demo:seed        # 只重建演示账号与基线数据
 - iOS 16 兼容：toolbar placement 用 `.navigationBarLeading/Trailing`（不是 iOS 17 的 `.topBar*`）。`iOSBridges.swift` 必须 `import SwiftUI`（`UIViewControllerRepresentable` 在里面）。`URL` 不 conform `Identifiable`，`.sheet(item:)` 要改成 `.sheet(isPresented:)` 包装。SwiftUI 单 `ToolbarItem` 闭包有歧义，用 `ToolbarItemGroup`。
 - Linux CI 没有 SwiftUI 模块，Foundation 层类型检查要排除 `State/*.swift`（依赖 `@Published`）；`APIClient.swift` 条件导入 `FoundationNetworking`（Linux 上 URLSession 在该模块，iOS 在 Foundation）。CI 用 `ubuntu-24.04`（`ubuntu-latest` 已映射到不受 setup-swift 支持的版本）。
 
+### E2E UI 测试
+
+- `ios/MyResume/MyResumeUITests/` 有 14 个 XCTest 用例（认证、列表 CRUD、表单草稿、版本、设置）；`Networking/MockAPI.swift`（`#if DEBUG`）用 URLProtocol 内存 mock 拦截 `/api/*`，Release 不含测试后门。
+- CI 只做 `build-for-testing` 编译验证（云端 Intel 模拟器执行会卡死）；本地执行全部用例用 `bash ios/scripts/run-uitests.sh`，可设 `DEST` 指定模拟器。
+- UI 控件必须加 `accessibilityIdentifier`（约定前缀 `login.` / `resume.` / `edit.` / `form.` / `versions.`），否则 E2E 无法稳定定位。
+
 ### IPA 产物
 
 CI（push 到 `ios-native-app` 触发）产出**未签名 IPA**（SideStore 可在设备上用用户 Apple ID 重签名安装）：

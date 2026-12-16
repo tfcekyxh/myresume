@@ -99,6 +99,16 @@ ios/MyResume/
   与 Web 版一致不支持 OCR。
 - **拖拽排序**：见上表，首版未实现列表内拖拽改变条目顺序。
 
+## E2E UI 测试（`ios/scripts/run-uitests.sh`）
+
+新增 `MyResumeUITests` target，14 个 XCTest 用例覆盖：服务器地址可编辑/校验、登录失败错误提示带地址、登录注册模式切换、登录成功、新建/重命名/删除简历、编辑表单与草稿、添加条目、版本存档、设置页。
+
+测试不需要真实后端：`Networking/MockAPI.swift`（`#if DEBUG`）用 `URLProtocol` 拦截 `/api/*` 返回内存数据，由 `launchEnvironment` 的 `MYRESUME_MOCK_API=1` 与 `MYRESUME_E2E_SCENARIO` 开关控制；Release 构建的 IPA 不含这段代码。
+
+- **CI**：`uitest` job 用 `xcodebuild build-for-testing` 验证全部用例能编译通过（云端 Intel 模拟器执行会卡住，故只编译不执行）。
+- **本地执行全部用例**：`bash ios/scripts/run-uitests.sh`（需 Xcode 15+ 与 iPhone 模拟器，可用 `DEST` 环境变量指定），报告在 `build/MyResumeUI.xcresult`。
+- 定位元素统一用 `accessibilityIdentifier`（`login.*` / `resume.*` / `edit.*` / `form.*` / `versions.*`），新增交互控件时请一并加上。
+
 ## 编译验证
 
 ### GitHub Actions（`.github/workflows/ios-build.yml`）

@@ -108,9 +108,9 @@ jobs:
         run: |
           set -o pipefail
           # 取一个可用的 iPhone 15+ 模拟器；xcodebuild 的 generic destination 会自动选。
-          # 先只跑不依赖网络/Mock 的三个测试，验证 UI 测试框架本身；
-          # 加 timeout 防止模拟器卡死导致整条 CI 永久挂起。
-          timeout 600 xcodebuild test \
+          # macOS 没有 GNU timeout，用 shell 后台 + kill 做 10 分钟看门狗，
+          # 防止模拟器卡死导致整条 CI 永久挂起。
+          ( xcodebuild test \
             -project MyResume.xcodeproj \
             -scheme MyResume \
             -configuration Debug \
@@ -123,7 +123,14 @@ jobs:
             -only-testing:MyResumeUITests/testInvalidServerAddressIsRejected \
             CODE_SIGNING_ALLOWED=NO \
             IPHONEOS_DEPLOYMENT_TARGET=16.0 \
-            2>&1 | tee ../uitest-raw.log
+            2>&1 | tee ../uitest-raw.log ) &
+          TEST_PID=$!
+          ( sleep 600; kill $TEST_PID 2>/dev/null || true ) &
+          WATCH_PID=$!
+          wait $TEST_PID; RC=$?
+          kill $WATCH_PID 2>/dev/null || true
+          echo "xcodebuild exit=$RC"
+          exit $RC
 
       - name: 上传测试结果
         if: always()

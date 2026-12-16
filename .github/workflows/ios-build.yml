@@ -115,6 +115,20 @@ jobs:
           echo '```' >> "$GITHUB_STEP_SUMMARY"
           exit $rc
 
+      - name: Publish IPA log to diagnostic branch
+        if: failure()
+        run: |
+          set -euo pipefail
+          git config user.email "ci@users.noreply.github.com"
+          git config user.name "CI"
+          cp ios/build/ipa-build.log /tmp/ipa-build.log 2>/dev/null || echo "no log" > /tmp/ipa-build.log
+          git checkout --orphan ci-ios-build-log
+          git rm -rf . >/dev/null 2>&1 || true
+          cp /tmp/ipa-build.log ipa-build.log
+          git add -f ipa-build.log
+          git commit -m "IPA build log for run $GITHUB_RUN_ID"
+          git push -f origin HEAD:ci-ios-build-log
+
       - name: Verify artifacts
         shell: bash
         run: |

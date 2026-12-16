@@ -111,13 +111,16 @@ ios/MyResume/
 - **构建未签名 IPA (macOS, `macos-15-intel`)**：`ios/scripts/build-ios-ipa.sh` 用 `xcodebuild archive`
   以 iOS 16 部署目标产出未签名 device 构建，再按标准 `Payload/MyResume.app` 结构打成 **.ipa**，
   随附 `.sha256`。产物 `MyResume-sidestore-ipa`（Artifact）+ Release `ios-sidestore-latest`（永久下载链接）。
+  **当前状态：成功**。IPA 已通过 `unzip -t` 与 `shasum` 校验（约 300 KB）；
+  Xcode 16.4 / iPhoneOS18.5 SDK、`-target arm64-apple-ios16.0` 真编译通过。
   - 工程已补共享 scheme `MyResume.xcscheme`（archive 需要 scheme，原先只有 target）。
   - 产出的是**未签名 IPA**：无法直接安装到未越狱真机；用 **SideStore** 可在设备上用你自己的 Apple ID 重签名安装。
     需要正式签名时，在有开发者账号的环境里对 `.xcarchive` 走 `xcodebuild -exportArchive`（ad-hoc / development）。
   - `macos-15-intel` 是同账号 `wordbook-app` 已验证可用的 runner；`macos-14`/`macos-latest`/`macos-13`
     在本账号会因容量或不支持而取消，故固定用这个 label。
 
-下载 IPA：仓库 Releases 页的 `MyResume iOS - SideStore (unsigned IPA)`，或对应运行的 Artifacts。
+下载 IPA：[Releases 页](https://github.com/tfcekyxh/myresume/releases/tag/ios-sidestore-latest)
+（`MyResume-SideStore.ipa` + `.sha256`），或对应运行的 Artifacts 区 `MyResume-sidestore-ipa`。
 
 CI 过程中修正的两个跨平台问题已固化进代码：
 - `APIClient.swift` 条件导入 `FoundationNetworking`（Linux 上 URLSession 在该模块，iOS 上在 Foundation）。

@@ -1,10 +1,9 @@
-name: iOS Build (Xcode + Swift 验证)
+name: iOS Build (IPA + Swift 验证)
 
-# 在 GitHub 上验证 iOS 工程并输出可下载产物（artifact）：
-# - verify (Linux)：全量语法解析 + Foundation 层类型检查 + pbxproj 校验，
-#   并把「完整 iOS 工程包」打包为 artifact，任何账号都能拿到。
-# - xcode (macOS)：用真正的 Xcode 以 iOS 16 部署目标编译，产出 .app 与日志 artifact。
-#   需要账号有 macOS runner 额度；本机无 Xcode，这是唯一能真编译并出 .app 的地方。
+# 参考同账号 wordbook-app 的 ios-sidestore.yml：用 macos-15-intel runner
+# 构建未签名 IPA（SideStore 可在设备上用 Apple ID 重签名安装），并发布为可下载 Release。
+# - verify (Linux)：语法/类型/工程结构校验 + 工程包 artifact。
+# - build (macOS)：archive 出未签名 device 构建，打包成 IPA，上传 artifact + Release。
 
 on:
   push:
@@ -16,7 +15,7 @@ concurrency:
   cancel-in-progress: false
 
 permissions:
-  contents: read
+  contents: write
 
 jobs:
   verify:
@@ -35,7 +34,6 @@ jobs:
       - name: 全量语法解析 (swiftc -parse)
         shell: bash
         run: |
-          set -o pipefail
           cd ios/MyResume/MyResume
           fail=0
           while IFS= read -r f; do
@@ -49,9 +47,7 @@ jobs:
       - name: Foundation 层类型检查 (swiftc -typecheck)
         shell: bash
         run: |
-          set -o pipefail
           cd ios/MyResume/MyResume
-          # State/*.swift 依赖 SwiftUI 的 ObservableObject/@Published，Linux 无该模块。
           swiftc -typecheck \
             Models/ResumeModels.swift Models/APIModels.swift \
             Utils/DateFormatting.swift Utils/FontDetector.swift Utils/CommonTypes.swift \
@@ -82,7 +78,7 @@ jobs:
         shell: bash
         run: |
           cd ios
-          zip -qr MyResume-ios-source.zip MyResume generate_pbxproj.py README.md .gitignore
+          zip -qr MyResume-ios-source.zip MyResume scripts generate_pbxproj.py README.md .gitignore
           ls -lh MyResume-ios-source.zip
 
       - name: 上传工程包产物
@@ -92,53 +88,55 @@ jobs:
           path: ios/MyResume-ios-source.zip
           if-no-files-found: error
 
-  xcode:
-    name: Xcode 编译导出 .ipa
-    runs-on: macos-13
-    continue-on-error: true
+  build:
+    name: 构建未签名 IPA (macOS)
+    runs-on: macos-15-intel
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@v4
         with:
           ref: ios-native-app
 
-      - name: Xcode 版本
+      - name: Show toolchain
         run: xcodebuild -version
 
-      - name: 编译 (iphoneos, 免签名) 并打包 .ipa
+      - name: Build unsigned IPA (SideStore)
         shell: bash
-        working-directory: ios/MyResume
         run: |
-          set -o pipefail
-          # 用真机 SDK 编译；无开发者团队时用 CODE_SIGNING_ALLOWED=NO 绕过签名。
-          xcodebuild -project MyResume.xcodeproj -scheme MyResume \
-            -configuration Release -sdk iphoneos \
-            -destination 'generic/platform=iOS' \
-            -derivedDataPath build/DerivedData \
-            CODE_SIGNING_ALLOWED=NO \
-            IPHONEOS_DEPLOYMENT_TARGET=16.0 \
-            build 2>&1 | tee ../build-raw.log
-          APP="build/DerivedData/Build/Products/Release-iphoneos/MyResume.app"
-          test -d "$APP" || { echo "未找到 .app 产物"; exit 1; }
-          # 标准 ipa 结构：Payload/MyResume.app 打成 zip。
-          cd build/DerivedData/Build/Products/Release-iphoneos
-          rm -rf Payload && mkdir Payload
-          cp -R MyResume.app Payload/
-          zip -qr MyResume.ipa Payload
-          cp MyResume.ipa ../../../../../../MyResume.ipa
-          echo "已打包 ipa:" && ls -lh ../../../../../../MyResume.ipa
+          chmod +x ios/scripts/build-ios-ipa.sh
+          bash ios/scripts/build-ios-ipa.sh "$GITHUB_WORKSPACE/ios/build/output"
 
-      - name: 上传 .ipa 产物
-        if: success()
+      - name: Verify artifacts
+        shell: bash
+        run: |
+          set -euo pipefail
+          ls -lh ios/build/output/*.ipa ios/build/output/*.sha256
+          unzip -l ios/build/output/MyResume-SideStore.ipa | grep -E 'Payload/MyResume.app/(Info.plist|MyResume)$'
+          (cd ios/build/output && shasum -a 256 -c MyResume-SideStore.ipa.sha256)
+
+      - name: Upload IPA
         uses: actions/upload-artifact@v4
         with:
-          name: MyResume-ipa
-          path: ios/MyResume.ipa
+          name: MyResume-sidestore-ipa
+          path: |
+            ios/build/output/*.ipa
+            ios/build/output/*.sha256
           if-no-files-found: error
+          retention-days: 30
 
-      - name: 上传编译日志
-        if: always()
-        uses: actions/upload-artifact@v4
+      - name: Publish unsigned IPA as downloadable release asset
+        uses: softprops/action-gh-release@v2
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         with:
-          name: xcode-build-log
-          path: ios/build-raw.log
-          if-no-files-found: ignore
+          tag_name: ios-sidestore-latest
+          name: MyResume iOS - SideStore (unsigned IPA)
+          body: |
+            未签名的 iOS 构建，来自 `ios-native-app` 分支。
+            用 SideStore 安装，它会在设备上用你的 Apple ID 重新签名。
+            安装前请用随附的 .sha256 校验文件核对。
+          prerelease: true
+          overwrite_files: true
+          files: |
+            ios/build/output/MyResume-SideStore.ipa
+            ios/build/output/MyResume-SideStore.ipa.sha256

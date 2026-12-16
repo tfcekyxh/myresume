@@ -1,9 +1,176 @@
-=== Swift 静态验证日志 (run 49783329643) ===
+=== Swift 静态验证日志 (run 49783660992) ===
 
 --- typecheck.log ---
-State/AppState.swift:2:8: error: no such module 'SwiftUI'
- 1 | import Foundation
- 2 | import SwiftUI
-   |        `- error: no such module 'SwiftUI'
- 3 | 
- 4 | /// 全局登录态。对应 Web 的 useCurrentUser / useLogin / useRegister / useLogout。
+Networking/APIClient.swift:34:26: error: 'URLSession' is unavailable: This type has moved to the FoundationNetworking module. Import that module to use it.
+ 32 | 
+ 33 |     /// 共享 cookie 存储：跨请求、跨启动持久化会话（等价浏览器的 cookie jar）。
+ 34 |     private let session: URLSession = {
+    |                          `- error: 'URLSession' is unavailable: This type has moved to the FoundationNetworking module. Import that module to use it.
+ 35 |         let config = URLSessionConfiguration.default
+ 36 |         config.httpCookieStorage = .shared
+
+Foundation.URLSession:2:18: note: 'URLSession' has been explicitly marked unavailable here
+1 | @available(*, unavailable, message: "This type has moved to the FoundationNetworking module. Import that module to use it.")
+2 | public typealias URLSession = AnyObject
+  |                  `- note: 'URLSession' has been explicitly marked unavailable here
+
+Networking/APIClient.swift:35:46: error: type 'URLSessionConfiguration' (aka 'AnyObject') has no member 'default'
+ 33 |     /// 共享 cookie 存储：跨请求、跨启动持久化会话（等价浏览器的 cookie jar）。
+ 34 |     private let session: URLSession = {
+ 35 |         let config = URLSessionConfiguration.default
+    |                                              `- error: type 'URLSessionConfiguration' (aka 'AnyObject') has no member 'default'
+ 36 |         config.httpCookieStorage = .shared
+ 37 |         config.httpCookieAcceptPolicy = .always
+
+Networking/APIClient.swift:116:30: error: 'URLResponse' is unavailable: This type has moved to the FoundationNetworking module. Import that module to use it.
+114 |         body: (any Encodable)?,
+115 |         jsonContentType: Bool
+116 |     ) async throws -> (Data, URLResponse) {
+    |                              `- error: 'URLResponse' is unavailable: This type has moved to the FoundationNetworking module. Import that module to use it.
+117 |         var request = URLRequest(url: endpoint(path))
+118 |         request.httpMethod = method
+
+Foundation.URLResponse:2:18: note: 'URLResponse' has been explicitly marked unavailable here
+1 | @available(*, unavailable, message: "This type has moved to the FoundationNetworking module. Import that module to use it.")
+2 | public typealias URLResponse = AnyObject
+  |                  `- note: 'URLResponse' has been explicitly marked unavailable here
+
+Networking/APIClient.swift:128:37: error: cannot find type 'URLRequest' in scope
+126 |     }
+127 | 
+128 |     private func perform(_ request: URLRequest) async throws -> (Data, URLResponse) {
+    |                                     `- error: cannot find type 'URLRequest' in scope
+129 |         do {
+130 |             return try await session.data(for: request)
+
+Networking/APIClient.swift:128:72: error: 'URLResponse' is unavailable: This type has moved to the FoundationNetworking module. Import that module to use it.
+126 |     }
+127 | 
+128 |     private func perform(_ request: URLRequest) async throws -> (Data, URLResponse) {
+    |                                                                        `- error: 'URLResponse' is unavailable: This type has moved to the FoundationNetworking module. Import that module to use it.
+129 |         do {
+130 |             return try await session.data(for: request)
+
+Foundation.URLResponse:2:18: note: 'URLResponse' has been explicitly marked unavailable here
+1 | @available(*, unavailable, message: "This type has moved to the FoundationNetworking module. Import that module to use it.")
+2 | public typealias URLResponse = AnyObject
+  |                  `- note: 'URLResponse' has been explicitly marked unavailable here
+
+Networking/APIClient.swift:137:49: error: 'URLResponse' is unavailable: This type has moved to the FoundationNetworking module. Import that module to use it.
+135 |     }
+136 | 
+137 |     private func ensureOK(data: Data, response: URLResponse) throws {
+    |                                                 `- error: 'URLResponse' is unavailable: This type has moved to the FoundationNetworking module. Import that module to use it.
+138 |         let status = (response as? HTTPURLResponse)?.statusCode ?? 0
+139 |         guard (200..<300).contains(status) else {
+
+Foundation.URLResponse:2:18: note: 'URLResponse' has been explicitly marked unavailable here
+1 | @available(*, unavailable, message: "This type has moved to the FoundationNetworking module. Import that module to use it.")
+2 | public typealias URLResponse = AnyObject
+  |                  `- note: 'URLResponse' has been explicitly marked unavailable here
+
+Networking/APIClient.swift:146:51: error: 'URLResponse' is unavailable: This type has moved to the FoundationNetworking module. Import that module to use it.
+144 |     }
+145 | 
+146 |     private func suggestedFilename(from response: URLResponse) -> String? {
+    |                                                   `- error: 'URLResponse' is unavailable: This type has moved to the FoundationNetworking module. Import that module to use it.
+147 |         guard let http = response as? HTTPURLResponse,
+148 |               let disposition = http.value(forHTTPHeaderField: "Content-Disposition"),
+
+Foundation.URLResponse:2:18: note: 'URLResponse' has been explicitly marked unavailable here
+1 | @available(*, unavailable, message: "This type has moved to the FoundationNetworking module. Import that module to use it.")
+2 | public typealias URLResponse = AnyObject
+  |                  `- note: 'URLResponse' has been explicitly marked unavailable here
+
+Networking/APIClient.swift:61:35: warning: conditional cast from 'URLResponse' (aka 'AnyObject') to 'HTTPURLResponse' (aka 'AnyObject') always succeeds
+ 59 |         } catch {
+ 60 |             throw APIError(
+ 61 |                 status: (response as? HTTPURLResponse)?.statusCode ?? -1,
+    |                                   `- warning: conditional cast from 'URLResponse' (aka 'AnyObject') to 'HTTPURLResponse' (aka 'AnyObject') always succeeds
+ 62 |                 message: "数据解析失败：\(error.localizedDescription)"
+ 63 |             )
+
+Networking/APIClient.swift:61:57: error: value of type 'HTTPURLResponse' (aka 'AnyObject') has no member 'statusCode'
+ 59 |         } catch {
+ 60 |             throw APIError(
+ 61 |                 status: (response as? HTTPURLResponse)?.statusCode ?? -1,
+    |                                                         `- error: value of type 'HTTPURLResponse' (aka 'AnyObject') has no member 'statusCode'
+ 62 |                 message: "数据解析失败：\(error.localizedDescription)"
+ 63 |             )
+
+Networking/APIClient.swift:84:23: error: cannot find 'URLRequest' in scope
+ 82 |     func uploadBinary<T: Decodable>(_ path: String, data: Data) async throws -> T {
+ 83 |         let url = endpoint(path)
+ 84 |         var request = URLRequest(url: url)
+    |                       `- error: cannot find 'URLRequest' in scope
+ 85 |         request.httpMethod = "POST"
+ 86 |         request.setValue("application/octet-stream", forHTTPHeaderField: "Content-Type")
+
+Networking/APIClient.swift:96:37: error: value of type 'URLSession' (aka 'AnyObject') has no member 'configuration'
+ 94 |     /// 登录过期时清空本地 cookie（对应浏览器登出）。
+ 95 |     func clearCookies() {
+ 96 |         guard let storage = session.configuration.httpCookieStorage,
+    |                                     `- error: value of type 'URLSession' (aka 'AnyObject') has no member 'configuration'
+ 97 |               let cookies = storage.cookies else { return }
+ 98 |         for cookie in cookies {
+
+Networking/APIClient.swift:117:23: error: cannot find 'URLRequest' in scope
+115 |         jsonContentType: Bool
+116 |     ) async throws -> (Data, URLResponse) {
+117 |         var request = URLRequest(url: endpoint(path))
+    |                       `- error: cannot find 'URLRequest' in scope
+118 |         request.httpMethod = method
+119 |         if jsonContentType {
+
+Networking/APIClient.swift:130:38: error: value of type 'URLSession' (aka 'AnyObject') has no member 'data'
+128 |     private func perform(_ request: URLRequest) async throws -> (Data, URLResponse) {
+129 |         do {
+130 |             return try await session.data(for: request)
+    |                                      `- error: value of type 'URLSession' (aka 'AnyObject') has no member 'data'
+131 |         } catch {
+132 |             // 网络层错误（连不上服务端、DNS、超时等）统一翻译成中文提示
+
+Networking/APIClient.swift:138:32: warning: conditional cast from 'URLResponse' (aka 'AnyObject') to 'HTTPURLResponse' (aka 'AnyObject') always succeeds
+136 | 
+137 |     private func ensureOK(data: Data, response: URLResponse) throws {
+138 |         let status = (response as? HTTPURLResponse)?.statusCode ?? 0
+    |                                `- warning: conditional cast from 'URLResponse' (aka 'AnyObject') to 'HTTPURLResponse' (aka 'AnyObject') always succeeds
+139 |         guard (200..<300).contains(status) else {
+140 |             let body = try? decoder.decode(ErrorBody.self, from: data)
+
+Networking/APIClient.swift:138:54: error: value of type 'HTTPURLResponse' (aka 'AnyObject') has no member 'statusCode'
+136 | 
+137 |     private func ensureOK(data: Data, response: URLResponse) throws {
+138 |         let status = (response as? HTTPURLResponse)?.statusCode ?? 0
+    |                                                      `- error: value of type 'HTTPURLResponse' (aka 'AnyObject') has no member 'statusCode'
+139 |         guard (200..<300).contains(status) else {
+140 |             let body = try? decoder.decode(ErrorBody.self, from: data)
+
+Networking/APIClient.swift:147:35: warning: conditional cast from 'URLResponse' (aka 'AnyObject') to 'HTTPURLResponse' (aka 'AnyObject') always succeeds
+145 | 
+146 |     private func suggestedFilename(from response: URLResponse) -> String? {
+147 |         guard let http = response as? HTTPURLResponse,
+    |                                   `- warning: conditional cast from 'URLResponse' (aka 'AnyObject') to 'HTTPURLResponse' (aka 'AnyObject') always succeeds
+148 |               let disposition = http.value(forHTTPHeaderField: "Content-Disposition"),
+149 |               let range = disposition.range(of: "filename*=UTF-8''") else { return nil }
+
+Networking/APIClient.swift:147:39: error: 'HTTPURLResponse' is unavailable: This type has moved to the FoundationNetworking module. Import that module to use it.
+145 | 
+146 |     private func suggestedFilename(from response: URLResponse) -> String? {
+147 |         guard let http = response as? HTTPURLResponse,
+    |                                       `- error: 'HTTPURLResponse' is unavailable: This type has moved to the FoundationNetworking module. Import that module to use it.
+148 |               let disposition = http.value(forHTTPHeaderField: "Content-Disposition"),
+149 |               let range = disposition.range(of: "filename*=UTF-8''") else { return nil }
+
+Foundation.HTTPURLResponse:2:18: note: 'HTTPURLResponse' has been explicitly marked unavailable here
+1 | @available(*, unavailable, message: "This type has moved to the FoundationNetworking module. Import that module to use it.")
+2 | public typealias HTTPURLResponse = AnyObject
+  |                  `- note: 'HTTPURLResponse' has been explicitly marked unavailable here
+
+Networking/APIClient.swift:148:38: error: value of type 'HTTPURLResponse' (aka 'AnyObject') has no member 'value'
+146 |     private func suggestedFilename(from response: URLResponse) -> String? {
+147 |         guard let http = response as? HTTPURLResponse,
+148 |               let disposition = http.value(forHTTPHeaderField: "Content-Disposition"),
+    |                                      `- error: value of type 'HTTPURLResponse' (aka 'AnyObject') has no member 'value'
+149 |               let range = disposition.range(of: "filename*=UTF-8''") else { return nil }
+150 |         let tail = disposition[range.upperBound...]

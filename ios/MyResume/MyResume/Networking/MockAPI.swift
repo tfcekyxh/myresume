@@ -64,7 +64,7 @@ final class MockAPIURLProtocol: URLProtocol {
         let body = request.httpBody.flatMap { try? JSONSerialization.jsonObject(with: $0) as? [String: Any] } ?? [:]
 
         Self.lock.lock()
-        let result = handle(method: method, path: path, body: body, request: request)
+        let result = Self.handle(method: method, path: path, body: body, request: request)
         Self.lock.unlock()
 
         let status = result.status

@@ -189,7 +189,8 @@ final class MyResumeUITests: XCTestCase {
         add.tap()
         add.tap()
         // 两次添加应出现两条（删除按钮文案按条目计）
-        XCTAssertEqual(app.buttons["删除"].count, 3) // 1 条预置 + 2 条新增
+        let deleteButtons = app.buttons.matching(NSPredicate(format: "label == %@", "删除"))
+        XCTAssertEqual(deleteButtons.count, 3) // 1 条预置 + 2 条新增
     }
 
     // MARK: - 版本

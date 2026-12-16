@@ -176,29 +176,30 @@ enum ZipReader {
         return nil
     }
 
-    /// docx 里 word/document.xml 用的是 raw deflate（ZIP 的 method 8），没有 zlib 头，
-    /// 因此算法要用 COMPRESSION_DEFLATE 而不是 COMPRESSION_ZLIB。
+    /// docx 里 word/document.xml 用的是 raw deflate（ZIP 的 method 8）。
+    /// libcompression 没有 raw-deflate 算法常量，标准做法是前置 2 字节 zlib 头
+    /// （0x78 0x01）后用 COMPRESSION_ZLIB 流式解压；读到 deflate 结束即返回，不依赖尾部校验。
     private static func inflate(_ data: [UInt8], expectedSize: Int?) -> Data? {
         let capacity = expectedSize.map { max($0, 1) } ?? max(data.count * 8, 1 << 20)
         var output = [UInt8](repeating: 0, count: capacity)
         var written = 0
-        // COMPRESSION_DEFLATE 在 Swift 里没有导入（C 的 #define 'dlte'），用其原始值。
-        let deflateAlgorithm = UInt32(0x646C7465) // 'dlte'
+        // Swift 里 compression_algorithm 是结构体，需用 rawValue 构造（0x205 = COMPRESSION_ZLIB）。
+        let zlibAlgorithm = compression_algorithm(rawValue: 0x205)
+        var input: [UInt8] = [0x78, 0x01] // zlib 头
+        input.append(contentsOf: data)
 
-        // compression_stream 在 Swift 里是 C 结构体，字段用 withUnsafe* 拿到的非可选指针赋值。
-        // 先在闭包内用输出缓冲构造，再在输入闭包里替换 src_ptr。
         let status: compression_status = output.withUnsafeMutableBytes { outBuf in
-            data.withUnsafeBytes { inBuf -> compression_status in
+            input.withUnsafeBytes { inBuf -> compression_status in
                 guard let outBase = outBuf.baseAddress,
                       let inBase = inBuf.baseAddress else { return COMPRESSION_STATUS_ERROR }
                 var stream = compression_stream(
                     dst_ptr: outBase.assumingMemoryBound(to: UInt8.self),
                     dst_size: capacity,
                     src_ptr: inBase.assumingMemoryBound(to: UInt8.self),
-                    src_size: data.count,
+                    src_size: input.count,
                     state: nil
                 )
-                guard compression_stream_init(&stream, COMPRESSION_STREAM_DECODE, deflateAlgorithm)
+                guard compression_stream_init(&stream, COMPRESSION_STREAM_DECODE, zlibAlgorithm)
                         != COMPRESSION_STATUS_ERROR else { return COMPRESSION_STATUS_ERROR }
                 defer { compression_stream_destroy(&stream) }
                 // 一次性喂入全部输入、输出缓冲足够大时，一次 process 即可完成。

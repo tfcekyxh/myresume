@@ -61,7 +61,8 @@ jobs:
             Models/ResumeModels.swift Models/APIModels.swift \
             Utils/DateFormatting.swift Utils/FontDetector.swift Utils/CommonTypes.swift \
             Networking/AppConfig.swift Networking/APIClient.swift \
-            Services/APIServices.swift State/AppState.swift State/DraftViewModel.swift
+            Services/APIServices.swift State/AppState.swift State/DraftViewModel.swift \
+            2>&1 | tee ../../typecheck.log
           echo "Foundation / 网络 / 服务 / 状态层类型检查通过"
 
       - name: 工程结构校验
@@ -85,6 +86,24 @@ jobs:
           assert not missing, f'未被工程引用: {missing}'
           print(f'pbxproj 结构 OK，{len(disk)} 个 Swift 文件全部被引用')
           PY
+
+      - name: 回写类型检查日志
+        if: always()
+        shell: bash
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          {
+            echo "=== Swift 静态验证日志 (run ${{ github.run_id }}) ==="
+            echo ""
+            echo "--- typecheck.log ---"
+            cat ios/typecheck.log 2>/dev/null || echo "无 typecheck 日志"
+          } > ios/VERIFY-LOG.txt
+          git add ios/VERIFY-LOG.txt
+          if ! git diff --cached --quiet; then
+            git commit -m "chore: 回写 Swift 静态验证日志 [skip ci]"
+            git push origin HEAD:ios-native-app || true
+          fi
 
   xcode:
     name: Xcode 真编译 (macOS)

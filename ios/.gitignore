@@ -1,0 +1,15 @@
+# Xcode 用户数据（xcuserstate、断点、scheme 等个人状态）
+MyResume/MyResume.xcodeproj/xcuserdata/
+MyResume/MyResume.xcodeproj/project.xcworkspace/xcuserdata/
+
+# 构建产物
+build/
+DerivedData/
+*.xcarchive
+
+# SwiftPM / 缓存
+.build/
+
+# GitHub Actions 编译验证中间产物（BUILD-LOG.txt 例外：要回写供读取，故不忽略）
+build-raw.log
+build-exit.txt

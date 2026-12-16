@@ -1,0 +1,79 @@
+name: iOS Build (Xcode)
+
+# 在 GitHub 的 macOS runner 上真实编译 iOS 工程。
+# 本机没有 Xcode，这里用云端 Xcode 做权威编译验证；日志写回仓库 ios/BUILD-LOG.txt，
+# 便于在不依赖 Actions API 的情况下读取结果。
+
+on:
+  push:
+    branches: [ios-native-app]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: macos-14
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          ref: ios-native-app
+
+      - name: Select Xcode
+        run: sudo xcode-select -s /Applications/Xcode.app/Contents/Developer
+
+      - name: Show toolchain
+        run: xcodebuild -version
+
+      - name: Build (iphonesimulator, no signing)
+        id: build
+        continue-on-error: true
+        working-directory: ios/MyResume
+        shell: bash
+        run: |
+          set +e
+          xcodebuild \
+            -project MyResume.xcodeproj \
+            -target MyResume \
+            -configuration Debug \
+            -sdk iphonesimulator \
+            -destination 'generic/platform=iOS Simulator' \
+            IPHONEOS_DEPLOYMENT_TARGET=16.0 \
+            CODE_SIGNING_ALLOWED=NO \
+            build > ../build-raw.log 2>&1
+          echo "exit=$?" >> ../build-exit.txt
+          tail -n 120 ../build-raw.log
+
+      - name: Collect result
+        if: always()
+        shell: bash
+        working-directory: ios
+        run: |
+          {
+            echo "=== iOS Build Result ==="
+            echo "run_id: ${{ github.run_id }}"
+            echo "commit: ${{ github.sha }}"
+            echo "runner: macos-14 / $(xcodebuild -version 2>/dev/null | tr '\n' ' ')"
+            echo ""
+            echo "=== exit code ==="
+            cat build-exit.txt 2>/dev/null || echo "missing"
+            echo ""
+            echo "=== xcodebuild full log ==="
+            cat build-raw.log 2>/dev/null || echo "missing"
+          } > BUILD-LOG.txt
+
+      - name: Publish log to branch
+        if: always()
+        shell: bash
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add ios/BUILD-LOG.txt
+          if git diff --cached --quiet; then
+            echo "no log changes to commit"
+          else
+            git commit -m "chore: 回写 iOS 编译日志 [skip ci]"
+            git push origin HEAD:ios-native-app
+          fi

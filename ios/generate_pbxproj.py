@@ -1,0 +1,399 @@
+#!/usr/bin/env python3
+"""生成 MyResume.xcodeproj/project.pbxproj（iOS 16 目标）。
+
+用脚本生成而非手写，是为了保证 24 位十六进制 ID 唯一、引用一致——
+这类 ID 手写出错时 Xcode 会报「无法打开工程」，且本机无 Xcode 无法即时验证。
+生成产物入库后，本脚本保留作为「增删文件后重新生成」的辅助工具。
+"""
+from pathlib import Path
+
+ROOT = Path(__file__).parent / "MyResume" / "MyResume.xcodeproj"
+
+# ---- 文件清单（相对 MyResume/ 源码目录）----
+# (路径, 所属组, 构建阶段)  phase: sources / resources / none
+FILES = [
+    ("MyResumeApp.swift",                 "root",      "sources"),
+    ("Models/ResumeModels.swift",         "Models",    "sources"),
+    ("Models/APIModels.swift",            "Models",    "sources"),
+    ("Networking/AppConfig.swift",        "Networking","sources"),
+    ("Networking/APIClient.swift",        "Networking","sources"),
+    ("Services/APIServices.swift",        "Services",  "sources"),
+    ("State/AppState.swift",              "State",     "sources"),
+    ("State/DraftViewModel.swift",        "State",     "sources"),
+    ("Utils/DateFormatting.swift",        "Utils",     "sources"),
+    ("Utils/FontDetector.swift",          "Utils",     "sources"),
+    ("Utils/CommonTypes.swift",           "Utils",     "sources"),
+    ("Utils/iOSBridges.swift",            "Utils",     "sources"),
+    ("Views/RootView.swift",              "Views",     "sources"),
+    ("Views/LoginView.swift",             "Views",     "sources"),
+    ("Views/SettingsView.swift",          "Views",     "sources"),
+    ("Views/ResumeListView.swift",        "Views",     "sources"),
+    ("Views/ResumeDetailView.swift",      "Views",     "sources"),
+    ("Views/EditResumeView.swift",        "Views",     "sources"),
+    ("Views/VersionsView.swift",          "Views",     "sources"),
+    ("Views/ImportResumeView.swift",      "Views",     "sources"),
+    ("Views/AdminBackupView.swift",       "Views",     "sources"),
+    ("Views/CommonViews.swift",           "Views",     "sources"),
+    ("Views/ResumeReadonlyView.swift",    "Views",     "sources"),
+    ("Views/ResumeForm/ResumeFormView.swift","ResumeForm","sources"),
+    ("Views/ResumeForm/PointsEditor.swift","ResumeForm","sources"),
+    ("Views/ResumeForm/PhotoField.swift", "ResumeForm","sources"),
+    ("Assets.xcassets",                   "root",      "resources"),
+    ("Info.plist",                        "root",      "none"),
+]
+
+# ---- ID 分配 ----
+counter = 0
+def nid():
+    global counter
+    counter += 1
+    return f"{counter:024X}"
+
+PROJECT_ID = nid()
+MAIN_GROUP = nid()
+PRODUCTS_GROUP = nid()
+APP_PRODUCT = nid()
+TARGET_ID = nid()
+SOURCES_PHASE = nid()
+FRAMEWORKS_PHASE = nid()
+RESOURCES_PHASE = nid()
+PROJECT_LIST = nid()
+TARGET_LIST = nid()
+PROJ_DEBUG = nid()
+PROJ_RELEASE = nid()
+TGT_DEBUG = nid()
+TGT_RELEASE = nid()
+
+GROUP_IDS = {
+    "root": MAIN_GROUP,
+    "Models": nid(),
+    "Networking": nid(),
+    "Services": nid(),
+    "State": nid(),
+    "Utils": nid(),
+    "Views": nid(),
+    "ResumeForm": nid(),
+}
+GROUP_NAMES = {
+    "Models": "Models",
+    "Networking": "Networking",
+    "Services": "Services",
+    "State": "State",
+    "Utils": "Utils",
+    "Views": "Views",
+    "ResumeForm": "ResumeForm",
+}
+
+# 每个文件一个 fileRef；source/resource 文件另有 buildFile
+file_refs = {}
+build_files = {}
+for path, group, phase in FILES:
+    file_refs[path] = nid()
+    if phase in ("sources", "resources"):
+        build_files[path] = nid()
+
+def fref_comment(path):
+    return path.split("/")[-1]
+
+# ---- 生成 ----
+L = []
+def add(line=""):
+    L.append(line)
+
+add("// !$*UTF8*$!")
+add("{")
+add("\tarchiveVersion = 1;")
+add("\tclasses = {")
+add("\t};")
+add("\tobjectVersion = 56;")
+add("\tobjects = {")
+
+# PBXBuildFile
+add("\n/* Begin PBXBuildFile section */")
+for path, group, phase in FILES:
+    if path in build_files:
+        name = fref_comment(path)
+        if path.endswith(".swift"):
+            add(f"\t\t{build_files[path]} /* {name} in Sources */ = {{isa = PBXBuildFile; fileRef = {file_refs[path]} /* {name} */; }};")
+        else:
+            add(f"\t\t{build_files[path]} /* {name} in Resources */ = {{isa = PBXBuildFile; fileRef = {file_refs[path]} /* {name} */; }};")
+add("/* End PBXBuildFile section */")
+
+# PBXFileReference
+add("\n/* Begin PBXFileReference section */")
+add(f"\t\t{APP_PRODUCT} /* MyResume.app */ = {{isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = MyResume.app; sourceTree = BUILT_PRODUCTS_DIR; }};")
+for path, group, phase in FILES:
+    ref = file_refs[path]
+    name = fref_comment(path)
+    if path.endswith(".swift"):
+        add(f"\t\t{ref} /* {name} */ = {{isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = {name}; sourceTree = \"<group>\"; }};")
+    elif path.endswith(".xcassets"):
+        add(f"\t\t{ref} /* {name} */ = {{isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = {name}; sourceTree = \"<group>\"; }};")
+    elif path.endswith(".plist"):
+        add(f"\t\t{ref} /* {name} */ = {{isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = {name}; sourceTree = \"<group>\"; }};")
+add("/* End PBXFileReference section */")
+
+# PBXFrameworksBuildPhase
+add("\n/* Begin PBXFrameworksBuildPhase section */")
+add(f"\t\t{FRAMEWORKS_PHASE} /* Frameworks */ = {{")
+add("\t\t\tisa = PBXFrameworksBuildPhase;")
+add("\t\t\tbuildActionMask = 2147483647;")
+add("\t\t\tfiles = (")
+add("\t\t\t);")
+add("\t\t\trunOnlyForDeploymentPostprocessing = 0;")
+add("\t\t};")
+add("/* End PBXFrameworksBuildPhase section */")
+
+# PBXGroup
+add("\n/* Begin PBXGroup section */")
+# main group children: sub groups + files at root + products
+children = []
+for key in ["Models", "Networking", "Services", "State", "Utils", "Views"]:
+    children.append(f"{GROUP_IDS[key]} /* {key} */")
+children.append(f"{PRODUCTS_GROUP} /* Products */")
+for path, group, phase in FILES:
+    if group == "root" and path != "Info.plist":
+        children.append(f"{file_refs[path]} /* {fref_comment(path)} */")
+add(f"\t\t{MAIN_GROUP} = {{")
+add("\t\t\tisa = PBXGroup;")
+add("\t\t\tchildren = (")
+for c in children:
+    add(f"\t\t\t\t{c},")
+add("\t\t\t);")
+add("\t\t\tsourceTree = \"<group>\";")
+add("\t\t};")
+
+# sub groups
+for key in ["Models", "Networking", "Services", "State", "Utils", "Views"]:
+    if key == "Views":
+        kids = [f"{GROUP_IDS['ResumeForm']} /* ResumeForm */"]
+    else:
+        kids = []
+    for path, group, phase in FILES:
+        if group == key:
+            kids.append(f"{file_refs[path]} /* {fref_comment(path)} */")
+    add(f"\t\t{GROUP_IDS[key]} /* {key} */ = {{")
+    add("\t\t\tisa = PBXGroup;")
+    add("\t\t\tchildren = (")
+    for k in kids:
+        add(f"\t\t\t\t{k},")
+    add("\t\t\t);")
+    add(f"\t\t\tpath = {key};")
+    add("\t\t\tsourceTree = \"<group>\";")
+    add("\t\t};")
+
+# ResumeForm group
+rf_kids = [f"{file_refs[path]} /* {fref_comment(path)} */" for path, g, p in FILES if g == "ResumeForm"]
+add(f"\t\t{GROUP_IDS['ResumeForm']} /* ResumeForm */ = {{")
+add("\t\t\tisa = PBXGroup;")
+add("\t\t\tchildren = (")
+for k in rf_kids:
+    add(f"\t\t\t\t{k},")
+add("\t\t\t);")
+add("\t\t\tpath = ResumeForm;")
+add("\t\t\tsourceTree = \"<group>\";")
+add("\t\t};")
+
+add(f"\t\t{PRODUCTS_GROUP} /* Products */ = {{")
+add("\t\t\tisa = PBXGroup;")
+add("\t\t\tchildren = (")
+add(f"\t\t\t\t{APP_PRODUCT} /* MyResume.app */,")
+add("\t\t\t);")
+add("\t\t\tname = Products;")
+add("\t\t\tsourceTree = \"<group>\";")
+add("\t\t};")
+add("/* End PBXGroup section */")
+
+# PBXNativeTarget
+add("\n/* Begin PBXNativeTarget section */")
+add(f"\t\t{TARGET_ID} /* MyResume */ = {{")
+add("\t\t\tisa = PBXNativeTarget;")
+add(f"\t\t\tbuildConfigurationList = {TARGET_LIST} /* Build configuration list for PBXNativeTarget \"MyResume\" */;")
+add("\t\t\tbuildPhases = (")
+add(f"\t\t\t\t{SOURCES_PHASE} /* Sources */,")
+add(f"\t\t\t\t{FRAMEWORKS_PHASE} /* Frameworks */,")
+add(f"\t\t\t\t{RESOURCES_PHASE} /* Resources */,")
+add("\t\t\t);")
+add("\t\t\tbuildRules = (")
+add("\t\t\t);")
+add("\t\t\tdependencies = (")
+add("\t\t\t);")
+add("\t\t\tname = MyResume;")
+add("\t\t\tproductName = MyResume;")
+add(f"\t\t\tproductReference = {APP_PRODUCT} /* MyResume.app */;")
+add("\t\t\tproductType = \"com.apple.product-type.application\";")
+add("\t\t};")
+add("/* End PBXNativeTarget section */")
+
+# PBXProject
+add("\n/* Begin PBXProject section */")
+add(f"\t\t{PROJECT_ID} /* Project object */ = {{")
+add("\t\t\tisa = PBXProject;")
+add("\t\t\tattributes = {")
+add("\t\t\t\tBuildIndependentTargetsInParallel = 1;")
+add("\t\t\t\tLastSwiftUpdateCheck = 1500;")
+add("\t\t\t\tLastUpgradeCheck = 1600;")
+add("\t\t\t\tTargetAttributes = {")
+add(f"\t\t\t\t\t{TARGET_ID} = {{")
+add("\t\t\t\t\t\tCreatedOnToolsVersion = 16.0;")
+add("\t\t\t\t\t};")
+add("\t\t\t\t};")
+add("\t\t\t};")
+add(f"\t\t\tbuildConfigurationList = {PROJECT_LIST} /* Build configuration list for PBXProject \"MyResume\" */;")
+add("\t\t\tcompatibilityVersion = \"Xcode 14.0\";")
+add("\t\t\tdevelopmentRegion = en;")
+add("\t\t\thasScannedForEncodings = 0;")
+add("\t\t\tknownRegions = (")
+add("\t\t\t\ten,")
+add("\t\t\t\tBase,")
+add("\t\t\t);")
+add(f"\t\t\tmainGroup = {MAIN_GROUP};")
+add(f"\t\t\tproductRefGroup = {PRODUCTS_GROUP} /* Products */;")
+add("\t\t\tprojectDirPath = \"\";")
+add("\t\t\tprojectRoot = \"\";")
+add("\t\t\ttargets = (")
+add(f"\t\t\t\t{TARGET_ID} /* MyResume */,")
+add("\t\t\t);")
+add("\t\t};")
+add("/* End PBXProject section */")
+
+# PBXResourcesBuildPhase
+add("\n/* Begin PBXResourcesBuildPhase section */")
+add(f"\t\t{RESOURCES_PHASE} /* Resources */ = {{")
+add("\t\t\tisa = PBXResourcesBuildPhase;")
+add("\t\t\tbuildActionMask = 2147483647;")
+add("\t\t\tfiles = (")
+for path, group, phase in FILES:
+    if phase == "resources":
+        add(f"\t\t\t\t{build_files[path]} /* {fref_comment(path)} in Resources */,")
+add("\t\t\t);")
+add("\t\t\trunOnlyForDeploymentPostprocessing = 0;")
+add("\t\t};")
+add("/* End PBXResourcesBuildPhase section */")
+
+# PBXSourcesBuildPhase
+add("\n/* Begin PBXSourcesBuildPhase section */")
+add(f"\t\t{SOURCES_PHASE} /* Sources */ = {{")
+add("\t\t\tisa = PBXSourcesBuildPhase;")
+add("\t\t\tbuildActionMask = 2147483647;")
+add("\t\t\tfiles = (")
+for path, group, phase in FILES:
+    if phase == "sources":
+        add(f"\t\t\t\t{build_files[path]} /* {fref_comment(path)} in Sources */,")
+add("\t\t\t);")
+add("\t\t\trunOnlyForDeploymentPostprocessing = 0;")
+add("\t\t};")
+add("/* End PBXSourcesBuildPhase section */")
+
+# XCBuildConfiguration - project
+common_proj = [
+    ("ALWAYS_SEARCH_USER_PATHS", "NO"),
+    ("CLANG_ANALYZER_NONNULL", "YES"),
+    ("CLANG_ENABLE_MODULES", "YES"),
+    ("CLANG_ENABLE_OBJC_ARC", "YES"),
+    ("CLANG_WARN_DOCUMENTATION_COMMENTS", "YES"),
+    ("CLANG_WARN_UNGUARDED_AVAILABILITY", "YES_AGGRESSIVE"),
+    ("COPY_PHASE_STRIP", "NO"),
+    ("DEBUG_INFORMATION_FORMAT", "dwarf"),
+    ("ENABLE_STRICT_OBJC_MSGSEND", "YES"),
+    ("ENABLE_TESTABILITY", "YES"),
+    ("GCC_C_LANGUAGE_STANDARD", "gnu17"),
+    ("GCC_DYNAMIC_NO_PIC", "NO"),
+    ("GCC_NO_COMMON_BLOCKS", "YES"),
+    ("GCC_OPTIMIZATION_LEVEL", "0"),
+    ("GCC_PREPROCESSOR_DEFINITIONS", '("DEBUG=1", "$(inherited)")'),
+    ("IPHONEOS_DEPLOYMENT_TARGET", "16.0"),
+    ("MTL_ENABLE_DEBUG_INFO", "INCLUDE_SOURCE"),
+    ("MTL_FAST_MATH", "YES"),
+    ("ONLY_ACTIVE_ARCH", "YES"),
+    ("SDKROOT", "iphoneos"),
+    ("SWIFT_ACTIVE_COMPILATION_CONDITIONS", "DEBUG"),
+    ("SWIFT_OPTIMIZATION_LEVEL", "-Onone"),
+]
+release_proj = [
+    ("ALWAYS_SEARCH_USER_PATHS", "NO"),
+    ("CLANG_ENABLE_MODULES", "YES"),
+    ("CLANG_ENABLE_OBJC_ARC", "YES"),
+    ("COPY_PHASE_STRIP", "NO"),
+    ("DEBUG_INFORMATION_FORMAT", '"dwarf-with-dsym"'),
+    ("ENABLE_NS_ASSERTIONS", "NO"),
+    ("ENABLE_STRICT_OBJC_MSGSEND", "YES"),
+    ("GCC_C_LANGUAGE_STANDARD", "gnu17"),
+    ("GCC_NO_COMMON_BLOCKS", "YES"),
+    ("IPHONEOS_DEPLOYMENT_TARGET", "16.0"),
+    ("MTL_ENABLE_DEBUG_INFO", "NO"),
+    ("MTL_FAST_MATH", "YES"),
+    ("SDKROOT", "iphoneos"),
+    ("SWIFT_COMPILATION_MODE", "wholemodule"),
+    ("SWIFT_OPTIMIZATION_LEVEL", "-O"),
+    ("VALIDATE_PRODUCT", "YES"),
+]
+
+def emit_config(cfg_id, name, settings):
+    add(f"\t\t{cfg_id} /* {name} */ = {{")
+    add("\t\t\tisa = XCBuildConfiguration;")
+    add("\t\t\tbuildSettings = {")
+    for k, v in settings:
+        add(f"\t\t\t\t{k} = {v};")
+    add("\t\t\t};")
+    add(f"\t\t\tname = {name};")
+    add("\t\t};")
+
+add("\n/* Begin XCBuildConfiguration section */")
+emit_config(PROJ_DEBUG, "Debug", common_proj)
+emit_config(PROJ_RELEASE, "Release", release_proj)
+
+# target configs
+common_tgt = [
+    ("ASSETCATALOG_COMPILER_APPICON_NAME", "AppIcon"),
+    ("ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME", "AccentColor"),
+    ("CODE_SIGN_STYLE", "Automatic"),
+    ("CURRENT_PROJECT_VERSION", "1"),
+    ("GENERATE_INFOPLIST_FILE", "NO"),
+    ("INFOPLIST_FILE", "MyResume/Info.plist"),
+    ("INFOPLIST_KEY_UIApplicationSceneManifest_Generation", "YES"),
+    ("LD_RUNPATH_SEARCH_PATHS", '("$(inherited)", "@executable_path/Frameworks")'),
+    ("MARKETING_VERSION", "1.0"),
+    ("PRODUCT_BUNDLE_IDENTIFIER", "com.myresume.app"),
+    ("PRODUCT_NAME", '"$(TARGET_NAME)"'),
+    ("SWIFT_EMIT_LOC_STRINGS", "YES"),
+    ("SWIFT_VERSION", "5.0"),
+    ("TARGETED_DEVICE_FAMILY", '"1,2"'),
+    ("DEVELOPMENT_ASSET_PATHS", '"MyResume/Preview Content"'),
+]
+debug_tgt = common_tgt
+release_tgt = common_tgt
+emit_config(TGT_DEBUG, "Debug", debug_tgt)
+emit_config(TGT_RELEASE, "Release", release_tgt)
+add("/* End XCBuildConfiguration section */")
+
+# XCConfigurationList
+add("\n/* Begin XCConfigurationList section */")
+add(f"\t\t{PROJECT_LIST} /* Build configuration list for PBXProject \"MyResume\" */ = {{")
+add("\t\t\tisa = XCConfigurationList;")
+add("\t\t\tbuildConfigurations = (")
+add(f"\t\t\t\t{PROJ_DEBUG} /* Debug */,")
+add(f"\t\t\t\t{PROJ_RELEASE} /* Release */,")
+add("\t\t\t);")
+add("\t\t\tdefaultConfigurationIsVisible = 0;")
+add("\t\t\tdefaultConfigurationName = Release;")
+add("\t\t};")
+add(f"\t\t{TARGET_LIST} /* Build configuration list for PBXNativeTarget \"MyResume\" */ = {{")
+add("\t\t\tisa = XCConfigurationList;")
+add("\t\t\tbuildConfigurations = (")
+add(f"\t\t\t\t{TGT_DEBUG} /* Debug */,")
+add(f"\t\t\t\t{TGT_RELEASE} /* Release */,")
+add("\t\t\t);")
+add("\t\t\tdefaultConfigurationIsVisible = 0;")
+add("\t\t\tdefaultConfigurationName = Release;")
+add("\t\t};")
+add("/* End XCConfigurationList section */")
+
+add("\t};")
+add("\trootObject = " + PROJECT_ID + " /* Project object */;")
+add("}")
+
+ROOT.mkdir(parents=True, exist_ok=True)
+(ROOT / "project.pbxproj").write_text("\n".join(L) + "\n")
+print("generated:", ROOT / "project.pbxproj", "lines:", len(L) + 1)
+print("unique ids:", counter)

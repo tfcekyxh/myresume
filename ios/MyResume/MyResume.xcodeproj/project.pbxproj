@@ -1,0 +1,397 @@
+// !$*UTF8*$!
+{
+	archiveVersion = 1;
+	classes = {
+	};
+	objectVersion = 56;
+	objects = {
+
+/* Begin PBXBuildFile section */
+		000000000000000000000017 /* MyResumeApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = 000000000000000000000016 /* MyResumeApp.swift */; };
+		000000000000000000000019 /* ResumeModels.swift in Sources */ = {isa = PBXBuildFile; fileRef = 000000000000000000000018 /* ResumeModels.swift */; };
+		00000000000000000000001B /* APIModels.swift in Sources */ = {isa = PBXBuildFile; fileRef = 00000000000000000000001A /* APIModels.swift */; };
+		00000000000000000000001D /* AppConfig.swift in Sources */ = {isa = PBXBuildFile; fileRef = 00000000000000000000001C /* AppConfig.swift */; };
+		00000000000000000000001F /* APIClient.swift in Sources */ = {isa = PBXBuildFile; fileRef = 00000000000000000000001E /* APIClient.swift */; };
+		000000000000000000000021 /* APIServices.swift in Sources */ = {isa = PBXBuildFile; fileRef = 000000000000000000000020 /* APIServices.swift */; };
+		000000000000000000000023 /* AppState.swift in Sources */ = {isa = PBXBuildFile; fileRef = 000000000000000000000022 /* AppState.swift */; };
+		000000000000000000000025 /* DraftViewModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = 000000000000000000000024 /* DraftViewModel.swift */; };
+		000000000000000000000027 /* DateFormatting.swift in Sources */ = {isa = PBXBuildFile; fileRef = 000000000000000000000026 /* DateFormatting.swift */; };
+		000000000000000000000029 /* FontDetector.swift in Sources */ = {isa = PBXBuildFile; fileRef = 000000000000000000000028 /* FontDetector.swift */; };
+		00000000000000000000002B /* CommonTypes.swift in Sources */ = {isa = PBXBuildFile; fileRef = 00000000000000000000002A /* CommonTypes.swift */; };
+		00000000000000000000002D /* iOSBridges.swift in Sources */ = {isa = PBXBuildFile; fileRef = 00000000000000000000002C /* iOSBridges.swift */; };
+		00000000000000000000002F /* RootView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 00000000000000000000002E /* RootView.swift */; };
+		000000000000000000000031 /* LoginView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 000000000000000000000030 /* LoginView.swift */; };
+		000000000000000000000033 /* SettingsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 000000000000000000000032 /* SettingsView.swift */; };
+		000000000000000000000035 /* ResumeListView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 000000000000000000000034 /* ResumeListView.swift */; };
+		000000000000000000000037 /* ResumeDetailView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 000000000000000000000036 /* ResumeDetailView.swift */; };
+		000000000000000000000039 /* EditResumeView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 000000000000000000000038 /* EditResumeView.swift */; };
+		00000000000000000000003B /* VersionsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 00000000000000000000003A /* VersionsView.swift */; };
+		00000000000000000000003D /* ImportResumeView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 00000000000000000000003C /* ImportResumeView.swift */; };
+		00000000000000000000003F /* AdminBackupView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 00000000000000000000003E /* AdminBackupView.swift */; };
+		000000000000000000000041 /* CommonViews.swift in Sources */ = {isa = PBXBuildFile; fileRef = 000000000000000000000040 /* CommonViews.swift */; };
+		000000000000000000000043 /* ResumeReadonlyView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 000000000000000000000042 /* ResumeReadonlyView.swift */; };
+		000000000000000000000045 /* ResumeFormView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 000000000000000000000044 /* ResumeFormView.swift */; };
+		000000000000000000000047 /* PointsEditor.swift in Sources */ = {isa = PBXBuildFile; fileRef = 000000000000000000000046 /* PointsEditor.swift */; };
+		000000000000000000000049 /* PhotoField.swift in Sources */ = {isa = PBXBuildFile; fileRef = 000000000000000000000048 /* PhotoField.swift */; };
+		00000000000000000000004B /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 00000000000000000000004A /* Assets.xcassets */; };
+/* End PBXBuildFile section */
+
+/* Begin PBXFileReference section */
+		000000000000000000000004 /* MyResume.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = MyResume.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		000000000000000000000016 /* MyResumeApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MyResumeApp.swift; sourceTree = "<group>"; };
+		000000000000000000000018 /* ResumeModels.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ResumeModels.swift; sourceTree = "<group>"; };
+		00000000000000000000001A /* APIModels.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = APIModels.swift; sourceTree = "<group>"; };
+		00000000000000000000001C /* AppConfig.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppConfig.swift; sourceTree = "<group>"; };
+		00000000000000000000001E /* APIClient.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = APIClient.swift; sourceTree = "<group>"; };
+		000000000000000000000020 /* APIServices.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = APIServices.swift; sourceTree = "<group>"; };
+		000000000000000000000022 /* AppState.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppState.swift; sourceTree = "<group>"; };
+		000000000000000000000024 /* DraftViewModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DraftViewModel.swift; sourceTree = "<group>"; };
+		000000000000000000000026 /* DateFormatting.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DateFormatting.swift; sourceTree = "<group>"; };
+		000000000000000000000028 /* FontDetector.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FontDetector.swift; sourceTree = "<group>"; };
+		00000000000000000000002A /* CommonTypes.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CommonTypes.swift; sourceTree = "<group>"; };
+		00000000000000000000002C /* iOSBridges.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = iOSBridges.swift; sourceTree = "<group>"; };
+		00000000000000000000002E /* RootView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RootView.swift; sourceTree = "<group>"; };
+		000000000000000000000030 /* LoginView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LoginView.swift; sourceTree = "<group>"; };
+		000000000000000000000032 /* SettingsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SettingsView.swift; sourceTree = "<group>"; };
+		000000000000000000000034 /* ResumeListView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ResumeListView.swift; sourceTree = "<group>"; };
+		000000000000000000000036 /* ResumeDetailView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ResumeDetailView.swift; sourceTree = "<group>"; };
+		000000000000000000000038 /* EditResumeView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = EditResumeView.swift; sourceTree = "<group>"; };
+		00000000000000000000003A /* VersionsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = VersionsView.swift; sourceTree = "<group>"; };
+		00000000000000000000003C /* ImportResumeView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ImportResumeView.swift; sourceTree = "<group>"; };
+		00000000000000000000003E /* AdminBackupView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AdminBackupView.swift; sourceTree = "<group>"; };
+		000000000000000000000040 /* CommonViews.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CommonViews.swift; sourceTree = "<group>"; };
+		000000000000000000000042 /* ResumeReadonlyView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ResumeReadonlyView.swift; sourceTree = "<group>"; };
+		000000000000000000000044 /* ResumeFormView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ResumeFormView.swift; sourceTree = "<group>"; };
+		000000000000000000000046 /* PointsEditor.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PointsEditor.swift; sourceTree = "<group>"; };
+		000000000000000000000048 /* PhotoField.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PhotoField.swift; sourceTree = "<group>"; };
+		00000000000000000000004A /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
+		00000000000000000000004C /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
+/* End PBXFileReference section */
+
+/* Begin PBXFrameworksBuildPhase section */
+		000000000000000000000007 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXFrameworksBuildPhase section */
+
+/* Begin PBXGroup section */
+		000000000000000000000002 = {
+			isa = PBXGroup;
+			children = (
+				00000000000000000000000F /* Models */,
+				000000000000000000000010 /* Networking */,
+				000000000000000000000011 /* Services */,
+				000000000000000000000012 /* State */,
+				000000000000000000000013 /* Utils */,
+				000000000000000000000014 /* Views */,
+				000000000000000000000003 /* Products */,
+				000000000000000000000016 /* MyResumeApp.swift */,
+				00000000000000000000004A /* Assets.xcassets */,
+			);
+			sourceTree = "<group>";
+		};
+		00000000000000000000000F /* Models */ = {
+			isa = PBXGroup;
+			children = (
+				000000000000000000000018 /* ResumeModels.swift */,
+				00000000000000000000001A /* APIModels.swift */,
+			);
+			path = Models;
+			sourceTree = "<group>";
+		};
+		000000000000000000000010 /* Networking */ = {
+			isa = PBXGroup;
+			children = (
+				00000000000000000000001C /* AppConfig.swift */,
+				00000000000000000000001E /* APIClient.swift */,
+			);
+			path = Networking;
+			sourceTree = "<group>";
+		};
+		000000000000000000000011 /* Services */ = {
+			isa = PBXGroup;
+			children = (
+				000000000000000000000020 /* APIServices.swift */,
+			);
+			path = Services;
+			sourceTree = "<group>";
+		};
+		000000000000000000000012 /* State */ = {
+			isa = PBXGroup;
+			children = (
+				000000000000000000000022 /* AppState.swift */,
+				000000000000000000000024 /* DraftViewModel.swift */,
+			);
+			path = State;
+			sourceTree = "<group>";
+		};
+		000000000000000000000013 /* Utils */ = {
+			isa = PBXGroup;
+			children = (
+				000000000000000000000026 /* DateFormatting.swift */,
+				000000000000000000000028 /* FontDetector.swift */,
+				00000000000000000000002A /* CommonTypes.swift */,
+				00000000000000000000002C /* iOSBridges.swift */,
+			);
+			path = Utils;
+			sourceTree = "<group>";
+		};
+		000000000000000000000014 /* Views */ = {
+			isa = PBXGroup;
+			children = (
+				000000000000000000000015 /* ResumeForm */,
+				00000000000000000000002E /* RootView.swift */,
+				000000000000000000000030 /* LoginView.swift */,
+				000000000000000000000032 /* SettingsView.swift */,
+				000000000000000000000034 /* ResumeListView.swift */,
+				000000000000000000000036 /* ResumeDetailView.swift */,
+				000000000000000000000038 /* EditResumeView.swift */,
+				00000000000000000000003A /* VersionsView.swift */,
+				00000000000000000000003C /* ImportResumeView.swift */,
+				00000000000000000000003E /* AdminBackupView.swift */,
+				000000000000000000000040 /* CommonViews.swift */,
+				000000000000000000000042 /* ResumeReadonlyView.swift */,
+			);
+			path = Views;
+			sourceTree = "<group>";
+		};
+		000000000000000000000015 /* ResumeForm */ = {
+			isa = PBXGroup;
+			children = (
+				000000000000000000000044 /* ResumeFormView.swift */,
+				000000000000000000000046 /* PointsEditor.swift */,
+				000000000000000000000048 /* PhotoField.swift */,
+			);
+			path = ResumeForm;
+			sourceTree = "<group>";
+		};
+		000000000000000000000003 /* Products */ = {
+			isa = PBXGroup;
+			children = (
+				000000000000000000000004 /* MyResume.app */,
+			);
+			name = Products;
+			sourceTree = "<group>";
+		};
+/* End PBXGroup section */
+
+/* Begin PBXNativeTarget section */
+		000000000000000000000005 /* MyResume */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 00000000000000000000000A /* Build configuration list for PBXNativeTarget "MyResume" */;
+			buildPhases = (
+				000000000000000000000006 /* Sources */,
+				000000000000000000000007 /* Frameworks */,
+				000000000000000000000008 /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			name = MyResume;
+			productName = MyResume;
+			productReference = 000000000000000000000004 /* MyResume.app */;
+			productType = "com.apple.product-type.application";
+		};
+/* End PBXNativeTarget section */
+
+/* Begin PBXProject section */
+		000000000000000000000001 /* Project object */ = {
+			isa = PBXProject;
+			attributes = {
+				BuildIndependentTargetsInParallel = 1;
+				LastSwiftUpdateCheck = 1500;
+				LastUpgradeCheck = 1600;
+				TargetAttributes = {
+					000000000000000000000005 = {
+						CreatedOnToolsVersion = 16.0;
+					};
+				};
+			};
+			buildConfigurationList = 000000000000000000000009 /* Build configuration list for PBXProject "MyResume" */;
+			compatibilityVersion = "Xcode 14.0";
+			developmentRegion = en;
+			hasScannedForEncodings = 0;
+			knownRegions = (
+				en,
+				Base,
+			);
+			mainGroup = 000000000000000000000002;
+			productRefGroup = 000000000000000000000003 /* Products */;
+			projectDirPath = "";
+			projectRoot = "";
+			targets = (
+				000000000000000000000005 /* MyResume */,
+			);
+		};
+/* End PBXProject section */
+
+/* Begin PBXResourcesBuildPhase section */
+		000000000000000000000008 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				00000000000000000000004B /* Assets.xcassets in Resources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXResourcesBuildPhase section */
+
+/* Begin PBXSourcesBuildPhase section */
+		000000000000000000000006 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				000000000000000000000017 /* MyResumeApp.swift in Sources */,
+				000000000000000000000019 /* ResumeModels.swift in Sources */,
+				00000000000000000000001B /* APIModels.swift in Sources */,
+				00000000000000000000001D /* AppConfig.swift in Sources */,
+				00000000000000000000001F /* APIClient.swift in Sources */,
+				000000000000000000000021 /* APIServices.swift in Sources */,
+				000000000000000000000023 /* AppState.swift in Sources */,
+				000000000000000000000025 /* DraftViewModel.swift in Sources */,
+				000000000000000000000027 /* DateFormatting.swift in Sources */,
+				000000000000000000000029 /* FontDetector.swift in Sources */,
+				00000000000000000000002B /* CommonTypes.swift in Sources */,
+				00000000000000000000002D /* iOSBridges.swift in Sources */,
+				00000000000000000000002F /* RootView.swift in Sources */,
+				000000000000000000000031 /* LoginView.swift in Sources */,
+				000000000000000000000033 /* SettingsView.swift in Sources */,
+				000000000000000000000035 /* ResumeListView.swift in Sources */,
+				000000000000000000000037 /* ResumeDetailView.swift in Sources */,
+				000000000000000000000039 /* EditResumeView.swift in Sources */,
+				00000000000000000000003B /* VersionsView.swift in Sources */,
+				00000000000000000000003D /* ImportResumeView.swift in Sources */,
+				00000000000000000000003F /* AdminBackupView.swift in Sources */,
+				000000000000000000000041 /* CommonViews.swift in Sources */,
+				000000000000000000000043 /* ResumeReadonlyView.swift in Sources */,
+				000000000000000000000045 /* ResumeFormView.swift in Sources */,
+				000000000000000000000047 /* PointsEditor.swift in Sources */,
+				000000000000000000000049 /* PhotoField.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXSourcesBuildPhase section */
+
+/* Begin XCBuildConfiguration section */
+		00000000000000000000000B /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				CLANG_ANALYZER_NONNULL = YES;
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				CLANG_WARN_DOCUMENTATION_COMMENTS = YES;
+				CLANG_WARN_UNGUARDED_AVAILABILITY = YES_AGGRESSIVE;
+				COPY_PHASE_STRIP = NO;
+				DEBUG_INFORMATION_FORMAT = dwarf;
+				ENABLE_STRICT_OBJC_MSGSEND = YES;
+				ENABLE_TESTABILITY = YES;
+				GCC_C_LANGUAGE_STANDARD = gnu17;
+				GCC_DYNAMIC_NO_PIC = NO;
+				GCC_NO_COMMON_BLOCKS = YES;
+				GCC_OPTIMIZATION_LEVEL = 0;
+				GCC_PREPROCESSOR_DEFINITIONS = ("DEBUG=1", "$(inherited)");
+				IPHONEOS_DEPLOYMENT_TARGET = 16.0;
+				MTL_ENABLE_DEBUG_INFO = INCLUDE_SOURCE;
+				MTL_FAST_MATH = YES;
+				ONLY_ACTIVE_ARCH = YES;
+				SDKROOT = iphoneos;
+				SWIFT_ACTIVE_COMPILATION_CONDITIONS = DEBUG;
+				SWIFT_OPTIMIZATION_LEVEL = -Onone;
+			};
+			name = Debug;
+		};
+		00000000000000000000000C /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				COPY_PHASE_STRIP = NO;
+				DEBUG_INFORMATION_FORMAT = "dwarf-with-dsym";
+				ENABLE_NS_ASSERTIONS = NO;
+				ENABLE_STRICT_OBJC_MSGSEND = YES;
+				GCC_C_LANGUAGE_STANDARD = gnu17;
+				GCC_NO_COMMON_BLOCKS = YES;
+				IPHONEOS_DEPLOYMENT_TARGET = 16.0;
+				MTL_ENABLE_DEBUG_INFO = NO;
+				MTL_FAST_MATH = YES;
+				SDKROOT = iphoneos;
+				SWIFT_COMPILATION_MODE = wholemodule;
+				SWIFT_OPTIMIZATION_LEVEL = -O;
+				VALIDATE_PRODUCT = YES;
+			};
+			name = Release;
+		};
+		00000000000000000000000D /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				GENERATE_INFOPLIST_FILE = NO;
+				INFOPLIST_FILE = MyResume/Info.plist;
+				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
+				LD_RUNPATH_SEARCH_PATHS = ("$(inherited)", "@executable_path/Frameworks");
+				MARKETING_VERSION = 1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = com.myresume.app;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SWIFT_EMIT_LOC_STRINGS = YES;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+				DEVELOPMENT_ASSET_PATHS = "MyResume/Preview Content";
+			};
+			name = Debug;
+		};
+		00000000000000000000000E /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				GENERATE_INFOPLIST_FILE = NO;
+				INFOPLIST_FILE = MyResume/Info.plist;
+				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
+				LD_RUNPATH_SEARCH_PATHS = ("$(inherited)", "@executable_path/Frameworks");
+				MARKETING_VERSION = 1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = com.myresume.app;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SWIFT_EMIT_LOC_STRINGS = YES;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+				DEVELOPMENT_ASSET_PATHS = "MyResume/Preview Content";
+			};
+			name = Release;
+		};
+/* End XCBuildConfiguration section */
+
+/* Begin XCConfigurationList section */
+		000000000000000000000009 /* Build configuration list for PBXProject "MyResume" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				00000000000000000000000B /* Debug */,
+				00000000000000000000000C /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		00000000000000000000000A /* Build configuration list for PBXNativeTarget "MyResume" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				00000000000000000000000D /* Debug */,
+				00000000000000000000000E /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+/* End XCConfigurationList section */
+	};
+	rootObject = 000000000000000000000001 /* Project object */;
+}

@@ -1,6 +1,9 @@
 # 项目约定
 
-简历 Web 应用：填表 → 自动存草稿 → 手动存版本 → 导出 docx / PDF。
+简历应用：填表 → 自动存草稿 → 手动存版本 → 导出 docx / PDF。
+
+- **主体是 Web 应用**，另有 **iOS 原生版**（SwiftUI，独立分支 `ios-native-app`，代码在 `ios/`）。
+- iOS 版是**原生客户端连现有后端 API**，后端不内嵌进 App；详情见下面「iOS 原生版」章节。
 
 ## 文档索引
 
@@ -11,6 +14,7 @@
 | `impl-plan.md` | 分步实施计划（Step 1~20） |
 | `pdf-export-plan.md` | PDF 导出实施方案（Step 17~20 详情） |
 | `demo-recording-plan.md` | 演示动图录制方案与排障记录 |
+| `ios/README.md` | iOS 原生版：架构、编译验证、IPA 下载与迁移替代方案（在 `ios-native-app` 分支） |
 
 改需求或新增实现约定前，先对应更新这几份文档。
 
@@ -46,6 +50,13 @@ e2e/             Playwright 端到端测试
   .db/           测试专用库文件（不入库）
 demo/            功能演示动图的录制脚本（产物不入库）
   .db/           录制专用库文件（不入库）
+ios/             iOS 原生客户端（SwiftUI，仅 ios-native-app 分支）
+  README.md       架构、编译验证、IPA 下载与迁移说明
+  generate_pbxproj.py  重新生成 project.pbxproj（增删 Swift 文件后必跑）
+  scripts/build-ios-ipa.sh  CI 里构建未签名 IPA 的脚本
+  MyResume/MyResume.xcodeproj  Xcode 工程（iOS 16 部署目标 + 共享 scheme）
+  MyResume/MyResume/   Swift 源码（Models/Networking/Services/State/Views/Utils）
+.github/workflows/ios-build.yml  CI：Linux 静态验证 + macOS 构建 IPA/Release
 playwright.config.ts
 ```
 
@@ -224,8 +235,46 @@ bun run demo:seed        # 只重建演示账号与基线数据
 - **迁移失败的表现是启动就挂**：`db.ts` 在模块载入时跑 `migrate()`，所以迁移出错会让进程直接启动失败、健康检查不过，而不是以前那种「部署成功、页面能打开，但迁移没跑」的中间态。最常见的原因是库文件所在目录不可写、或者卷没挂上。
 - e2e 跑的是开发模式，静态托管分支不会生效，因此该套件**不覆盖**生产托管与 SPA fallback——这部分靠本地生产模式启动 + 平台实测验证。
 
+## iOS 原生版（`ios-native-app` 分支）
+
+独立分支，不改动 Web 工程。用 Xcode 打开 `ios/MyResume/MyResume.xcodeproj` 可本地编译；云端 CI 产出可下载的 IPA。
+
+### 架构（为什么后端不进 App）
+
+后端是 Bun/Express/SQLite + `bun:sqlite` + `Bun.password` + express-session，这些是服务端运行时能力，iOS 沙盒里没有；会话、限流、版本快照、大模型 Key、邮件 Key 都必须集中留在服务端。因此 **App 只是原生客户端，连现有后端 API**，全部接口路径、数据契约、交互流程与 Web 一致，后端零改动。App 不是浏览器、没有「同源」概念，必须显式配置服务端绝对地址——`AppConfig.baseURL`（UserDefaults，默认 `http://localhost:3000`），设置页可改成局域网 IP 或线上域名。会话用 URLSession 共享 cookie jar 自动持久化 `connect.sid`（30 天 maxAge），与浏览器行为一致；原生请求不带 Origin，服务端 csrf.ts 对「无 Origin」放行，天然兼容。
+
+### 分层与导航
+
+`Models`（对齐 shared schema）→ `Networking`（APIClient + DTO）→ `Services`（语义化接口）→ `State`（AppState 登录态、DraftViewModel 草稿）→ `Views`。导航用 `NavigationStack` + `navigationDestination`，编辑/版本切换用分段控件（等价 Web 的 ResumeTabs）。草稿保存用 1s 防抖 + `scenePhase` 进后台 flush（等价 Web 的 visibilitychange keepalive）。
+
+### 无法直接迁移的部分 → 原生替代
+
+浏览器下载 → `UIActivityViewController` 分享到「文件」；`<input type=file>` → `UIDocumentPicker`；canvas 字体探测 → `UIFont.familyNames`；mammoth 解析 docx → 系统 `Compression` + `XMLParser` 提取 `w:t`；pdfjs → 系统 `PDFKit`；localStorage 记住最近简历 → `UserDefaults`（按用户名分键）；dnd-kit 拖拽排序 → 首版未实现（只保留增删）。详见 `ios/README.md` 的对照表。
+
+### 工程配置踩坑（都是云端 Xcode 真编译逐个查出来的）
+
+本机没有 Xcode/iOS SDK，只能做语法解析与 Foundation 层类型检查；**权威验证靠 GitHub Actions 的 macOS runner**。以下错误本地全都发现不了，务必注意：
+
+- **runner label 用 `macos-15-intel`**：本账号 arm64 的 `macos-14`/`macos-latest` 报 `not supported`，`macos-13` 排队后容量不足取消，只有 `macos-15-intel` 能立即分到 runner。参考了同级 `wordbook-app` 的 `.github/workflows/ios-sidestore.yml`。
+- `project.pbxproj` 由 `ios/generate_pbxproj.py` 生成，**增删 Swift 文件后必须重跑**，否则出现「Build input files cannot be found」。主 group 必须带 `path = MyResume`（源码在 `ios/MyResume/MyResume/`，工程在 `ios/MyResume/`），否则 Xcode 在错误目录找文件。不要设置不存在的 `DEVELOPMENT_ASSET_PATHS`，archive 会直接失败。
+- 必须保留共享 scheme `MyResume.xcscheme`，`xcodebuild archive/build` 用 `-scheme` 需要它（原来只有 target，用 `-target` 能 build 但不能 archive 出 IPA）。
+- `Compression` 框架的 Swift API 与 C 宏不同：`compression_algorithm` 是结构体，用 `compression_algorithm(rawValue:)` 构造；SDK **没有** raw-deflate 常量，ZIP 里的 deflate 要前置 2 字节 zlib 头（`0x78 0x01`）后用 `compression_algorithm(rawValue: 0x205)`（ZLIB）流式解压；`compression_stream` 用成员初始化器且指针参数非可选。
+- iOS 16 兼容：toolbar placement 用 `.navigationBarLeading/Trailing`（不是 iOS 17 的 `.topBar*`）。`iOSBridges.swift` 必须 `import SwiftUI`（`UIViewControllerRepresentable` 在里面）。`URL` 不 conform `Identifiable`，`.sheet(item:)` 要改成 `.sheet(isPresented:)` 包装。SwiftUI 单 `ToolbarItem` 闭包有歧义，用 `ToolbarItemGroup`。
+- Linux CI 没有 SwiftUI 模块，Foundation 层类型检查要排除 `State/*.swift`（依赖 `@Published`）；`APIClient.swift` 条件导入 `FoundationNetworking`（Linux 上 URLSession 在该模块，iOS 在 Foundation）。CI 用 `ubuntu-24.04`（`ubuntu-latest` 已映射到不受 setup-swift 支持的版本）。
+
+### IPA 产物
+
+CI（push 到 `ios-native-app` 触发）产出**未签名 IPA**（SideStore 可在设备上用用户 Apple ID 重签名安装）：
+
+- 构建脚本 `ios/scripts/build-ios-ipa.sh`：`xcodebuild archive` + 手动打包 `Payload/MyResume.app` 成 zip，附 `.sha256`。
+- 下载：Release `ios-sidestore-latest`（`https://github.com/tfcekyxh/myresume/releases/tag/ios-sidestore-latest`），或对应运行的 Artifacts `MyResume-sidestore-ipa`。
+- 本地副本：已复制到 iCloud Drive 根目录 `MyResume-SideStore.ipa` + `.sha256`（与 `Wordbook-SideStore.ipa` 并列）；从 Release 下载用 `https://api.github.com/repos/tfcekyxh/myresume/releases/assets/<最新 asset id>`（`Accept: application/octet-stream`），github.com 的下载直链在本机网络策略下会被 502 阻断。
+- CI 失败排查：workflow 会把构建日志推到 orphan 分支 `ci-ios-build-log` 的 `ipa-build.log`，用 `get_file_contents` 读取即可，不必依赖 Actions 日志 API（本机 IP 未认证请求很快触发 60 次/小时限流）。
+- 有 Apple 开发者账号时可改 `xcodebuild -exportArchive` 出 ad-hoc/development 签名 IPA（工程里已备好 ad-hoc ExportOptions 的做法，见 `ios/scripts`）。
+
 ## Git
 
 - 提交信息用中文，概括本次改动。
 - 每次提交前确认 `.env` 未进入暂存区。
 - 变更分 step 推进，一个 step 完成后及时提交。
+- `ios-native-app` 分支的 iOS 相关改动单独提交，不与 Web 改动混在一起。

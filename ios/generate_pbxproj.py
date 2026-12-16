@@ -474,7 +474,7 @@ common_tgt = [
     ("INFOPLIST_KEY_UIApplicationSceneManifest_Generation", "YES"),
     ("LD_RUNPATH_SEARCH_PATHS", '("$(inherited)", "@executable_path/Frameworks")'),
     ("MARKETING_VERSION", "1.0"),
-    ("OTHER_LDFLAGS", '"$(inherited)", -lsqlite3'),
+    ("OTHER_LDFLAGS", '("$(inherited)", "-lsqlite3")'),
     ("PRODUCT_BUNDLE_IDENTIFIER", "com.myresume.app"),
     ("PRODUCT_NAME", '"$(TARGET_NAME)"'),
     ("SWIFT_EMIT_LOC_STRINGS", "YES"),

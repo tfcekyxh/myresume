@@ -9,6 +9,11 @@ on:
     branches: [ios-native-app]
   workflow_dispatch:
 
+# 避免同一分支的多次推送互相取消；日志回写提交用 [skip ci] 不会再触发
+concurrency:
+  group: ios-build-${{ github.ref }}
+  cancel-in-progress: false
+
 permissions:
   contents: write
 

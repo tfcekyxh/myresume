@@ -24,6 +24,7 @@ struct ResumeDetailView: View {
                 Text("已归档的简历版本").tag(DetailTab.versions)
             }
             .pickerStyle(.segmented)
+            .accessibilityIdentifier("detail.tabs")
             .padding(.horizontal)
             .padding(.top, 8)
 

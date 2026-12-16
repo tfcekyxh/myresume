@@ -49,6 +49,7 @@ struct ResumeListView: View {
                             }
                         }
                         .buttonStyle(.plain)
+                        .accessibilityIdentifier("resume.row.\(resume.id)")
 
                         Spacer()
 
@@ -58,10 +59,12 @@ struct ResumeListView: View {
                                 path.append(Route.versions(id: resume.id, title: resume.title))
                             }
                             Button("删除", role: .destructive) { deleteTarget = resume }
+                        .accessibilityIdentifier("resume.menu.delete")
                         } label: {
                             Image(systemName: "ellipsis.circle")
                                 .foregroundStyle(.secondary)
                         }
+                        .accessibilityIdentifier("resume.menu.\(resume.id)")
                     }
                 }
             } footer: {
@@ -81,6 +84,7 @@ struct ResumeListView: View {
                 } label: {
                     Image(systemName: "plus")
                 }
+                .accessibilityIdentifier("resume.create")
             }
             ToolbarItem(placement: .navigationBarLeading) {
                 Menu {
@@ -194,6 +198,7 @@ struct TitleDialog: View {
             Form {
                 Section {
                     TextField("如：前端工程师简历", text: $value)
+                        .accessibilityIdentifier("dialog.title")
                 } header: {
                     Text("简历名称")
                 } footer: {
@@ -223,6 +228,7 @@ struct TitleDialog: View {
                         }
                     }
                     .disabled(state == .busy || value.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+                    .accessibilityIdentifier("dialog.confirm")
                 }
             }
         }

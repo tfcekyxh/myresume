@@ -103,7 +103,9 @@ struct VersionsView: View {
                         }
                     }
                     Spacer()
-                    Button("查看") { viewingDraft = true }.buttonStyle(.bordered)
+                    Button("查看") { viewingDraft = true }
+                    .buttonStyle(.bordered)
+                    .accessibilityIdentifier("versions.viewDraft")
                 }
             }
 
@@ -124,11 +126,14 @@ struct VersionsView: View {
                         }
                         HStack(spacing: 8) {
                             Button("查看") { Task { await loadVersion(version) } }
+                            .accessibilityIdentifier("versions.view.\(version.id)")
                             if appState.isAdmin {
                                 Button("发送到邮箱") { Task { await email(version) } }
                             }
                             Button("恢复") { restoreTarget = version }
+                            .accessibilityIdentifier("versions.restore.\(version.id)")
                             Button("删除", role: .destructive) { deleteTarget = version }
+                            .accessibilityIdentifier("versions.delete.\(version.id)")
                         }
                         .buttonStyle(.bordered)
                         .controlSize(.small)

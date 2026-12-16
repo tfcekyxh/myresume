@@ -42,6 +42,13 @@ final class APIClient {
         config.httpCookieStorage = .shared
         config.httpCookieAcceptPolicy = .always
         config.timeoutIntervalForRequest = 60
+        #if DEBUG
+        // E2E 测试通过 launchEnvironment 打开内存后端，无需真实服务端。
+        if ProcessInfo.processInfo.environment[MockAPIURLProtocol.enabledKey] == "1" {
+            MockAPIURLProtocol.reset()
+            config.protocolClasses = [MockAPIURLProtocol.self] + (config.protocolClasses ?? [])
+        }
+        #endif
         return URLSession(configuration: config)
     }()
 

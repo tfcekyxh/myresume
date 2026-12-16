@@ -46,6 +46,7 @@ struct MainNavigationView: View {
                         } label: {
                             Image(systemName: "gearshape")
                         }
+                        .accessibilityIdentifier("root.settings")
                     }
                 }
                 .sheet(isPresented: $showSettings) {

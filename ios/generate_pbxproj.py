@@ -17,6 +17,7 @@ FILES = [
     ("Models/APIModels.swift",            "Models",    "sources"),
     ("Networking/AppConfig.swift",        "Networking","sources"),
     ("Networking/APIClient.swift",        "Networking","sources"),
+    ("Networking/MockAPI.swift",          "Networking","sources"),
     ("Services/APIServices.swift",        "Services",  "sources"),
     ("State/AppState.swift",              "State",     "sources"),
     ("State/DraftViewModel.swift",        "State",     "sources"),
@@ -63,6 +64,26 @@ PROJ_DEBUG = nid()
 PROJ_RELEASE = nid()
 TGT_DEBUG = nid()
 TGT_RELEASE = nid()
+
+# --- UI 测试 target ---
+TEST_PRODUCT = nid()
+TEST_TARGET_ID = nid()
+TEST_SOURCES_PHASE = nid()
+TEST_FRAMEWORKS_PHASE = nid()
+TEST_PRODUCT_REF = nid()          # XCTest.framework 的 file ref
+TEST_FILE_REF = nid()             # 测试 swift 的 file ref
+TEST_BUILD_FILE = nid()           # 测试 swift 的 build file
+TEST_FRAMEWORK_BUILD_FILE = nid() # XCTest.framework 的 build file
+TEST_GROUP = nid()
+TEST_LIST = nid()
+TEST_DEBUG = nid()
+TEST_RELEASE = nid()
+TEST_DEPENDENCY = nid()
+TEST_TARGET_DEP_PROXY = nid()
+
+TEST_FILES = [
+    ("MyResumeUITests.swift", "MyResumeUITests"),
+]
 
 GROUP_IDS = {
     "root": MAIN_GROUP,
@@ -117,6 +138,10 @@ for path, group, phase in FILES:
             add(f"\t\t{build_files[path]} /* {name} in Sources */ = {{isa = PBXBuildFile; fileRef = {file_refs[path]} /* {name} */; }};")
         else:
             add(f"\t\t{build_files[path]} /* {name} in Resources */ = {{isa = PBXBuildFile; fileRef = {file_refs[path]} /* {name} */; }};")
+# UI 测试：测试源文件 + XCTest.framework
+for name, _ in TEST_FILES:
+    add(f"\t\t{TEST_BUILD_FILE} /* {name} in Sources */ = {{isa = PBXBuildFile; fileRef = {TEST_FILE_REF} /* {name} */; }};")
+add(f"\t\t{TEST_FRAMEWORK_BUILD_FILE} /* XCTest.framework in Frameworks */ = {{isa = PBXBuildFile; fileRef = {TEST_PRODUCT_REF} /* XCTest.framework */; }};")
 add("/* End PBXBuildFile section */")
 
 # PBXFileReference
@@ -131,6 +156,11 @@ for path, group, phase in FILES:
         add(f"\t\t{ref} /* {name} */ = {{isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = {name}; sourceTree = \"<group>\"; }};")
     elif path.endswith(".plist"):
         add(f"\t\t{ref} /* {name} */ = {{isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = {name}; sourceTree = \"<group>\"; }};")
+# UI 测试产品 + 文件引用
+add(f"\t\t{TEST_PRODUCT} /* MyResumeUITests.xctest */ = {{isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = MyResumeUITests.xctest; sourceTree = BUILT_PRODUCTS_DIR; }};")
+for name, _ in TEST_FILES:
+    add(f"\t\t{TEST_FILE_REF} /* {name} */ = {{isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = {name}; sourceTree = \"<group>\"; }};")
+add(f"\t\t{TEST_PRODUCT_REF} /* XCTest.framework */ = {{isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = XCTest.framework; path = System/Library/Frameworks/XCTest.framework; sourceTree = SDKROOT; }};")
 add("/* End PBXFileReference section */")
 
 # PBXFrameworksBuildPhase
@@ -151,6 +181,8 @@ children = []
 for key in ["Models", "Networking", "Services", "State", "Utils", "Views"]:
     children.append(f"{GROUP_IDS[key]} /* {key} */")
 children.append(f"{PRODUCTS_GROUP} /* Products */")
+# 测试源码在 ios/MyResume/MyResumeUITests/，相对主 group 的 path=MyResume 要往上一级
+children.append(f"{TEST_GROUP} /* MyResumeUITests */")
 for path, group, phase in FILES:
     if group == "root" and path != "Info.plist":
         children.append(f"{file_refs[path]} /* {fref_comment(path)} */")
@@ -197,10 +229,22 @@ add("\t\t\tpath = ResumeForm;")
 add("\t\t\tsourceTree = \"<group>\";")
 add("\t\t};")
 
+# UI 测试 group
+add(f"\t\t{TEST_GROUP} /* MyResumeUITests */ = {{")
+add("\t\t\tisa = PBXGroup;")
+add("\t\t\tchildren = (")
+for name, _ in TEST_FILES:
+    add(f"\t\t\t\t{TEST_FILE_REF} /* {name} */,")
+add("\t\t\t);")
+add("\t\t\tpath = ../MyResumeUITests;")
+add("\t\t\tsourceTree = \"<group>\";")
+add("\t\t};")
+
 add(f"\t\t{PRODUCTS_GROUP} /* Products */ = {{")
 add("\t\t\tisa = PBXGroup;")
 add("\t\t\tchildren = (")
 add(f"\t\t\t\t{APP_PRODUCT} /* MyResume.app */,")
+add(f"\t\t\t\t{TEST_PRODUCT} /* MyResumeUITests.xctest */,")
 add("\t\t\t);")
 add("\t\t\tname = Products;")
 add("\t\t\tsourceTree = \"<group>\";")
@@ -226,7 +270,46 @@ add("\t\t\tproductName = MyResume;")
 add(f"\t\t\tproductReference = {APP_PRODUCT} /* MyResume.app */;")
 add("\t\t\tproductType = \"com.apple.product-type.application\";")
 add("\t\t};")
+
+# UI 测试 target
+add(f"\t\t{TEST_TARGET_ID} /* MyResumeUITests */ = {{")
+add("\t\t\tisa = PBXNativeTarget;")
+add(f"\t\t\tbuildConfigurationList = {TEST_LIST} /* Build configuration list for PBXNativeTarget \"MyResumeUITests\" */;")
+add("\t\t\tbuildPhases = (")
+add(f"\t\t\t\t{TEST_SOURCES_PHASE} /* Sources */,")
+add(f"\t\t\t\t{TEST_FRAMEWORKS_PHASE} /* Frameworks */,")
+add("\t\t\t);")
+add("\t\t\tbuildRules = (")
+add("\t\t\t);")
+add("\t\t\tdependencies = (")
+add(f"\t\t\t\t{TEST_DEPENDENCY} /* PBXTargetDependency */,")
+add("\t\t\t);")
+add("\t\t\tname = MyResumeUITests;")
+add("\t\t\tproductName = MyResumeUITests;")
+add(f"\t\t\tproductReference = {TEST_PRODUCT} /* MyResumeUITests.xctest */;")
+add("\t\t\tproductType = \"com.apple.product-type.bundle.ui-testing\";")
+add("\t\t};")
 add("/* End PBXNativeTarget section */")
+
+# PBXTargetDependency（测试 target 依赖主 target）
+add("\n/* Begin PBXTargetDependency section */")
+add(f"\t\t{TEST_DEPENDENCY} /* PBXTargetDependency */ = {{")
+add("\t\t\tisa = PBXTargetDependency;")
+add(f"\t\t\ttarget = {TARGET_ID} /* MyResume */;")
+add(f"\t\t\ttargetProxy = {TEST_TARGET_DEP_PROXY} /* PBXContainerItemProxy */;")
+add("\t\t};")
+add("/* End PBXTargetDependency section */")
+
+# PBXContainerItemProxy
+add("\n/* Begin PBXContainerItemProxy section */")
+add(f"\t\t{TEST_TARGET_DEP_PROXY} /* PBXContainerItemProxy */ = {{")
+add("\t\t\tisa = PBXContainerItemProxy;")
+add(f"\t\t\tcontainerPortal = {PROJECT_ID} /* Project object */;")
+add("\t\t\tproxyType = 1;")
+add(f"\t\t\tremoteGlobalIDString = {TARGET_ID};")
+add("\t\t\tremoteInfo = MyResume;")
+add("\t\t};")
+add("/* End PBXContainerItemProxy section */")
 
 # PBXProject
 add("\n/* Begin PBXProject section */")
@@ -239,6 +322,10 @@ add("\t\t\t\tLastUpgradeCheck = 1600;")
 add("\t\t\t\tTargetAttributes = {")
 add(f"\t\t\t\t\t{TARGET_ID} = {{")
 add("\t\t\t\t\t\tCreatedOnToolsVersion = 16.0;")
+add("\t\t\t\t\t};")
+add(f"\t\t\t\t\t{TEST_TARGET_ID} = {{")
+add("\t\t\t\t\t\tCreatedOnToolsVersion = 16.0;")
+add("\t\t\t\t\t\tTestTargetID = " + TARGET_ID + ";")
 add("\t\t\t\t\t};")
 add("\t\t\t\t};")
 add("\t\t\t};")
@@ -256,6 +343,7 @@ add("\t\t\tprojectDirPath = \"\";")
 add("\t\t\tprojectRoot = \"\";")
 add("\t\t\ttargets = (")
 add(f"\t\t\t\t{TARGET_ID} /* MyResume */,")
+add(f"\t\t\t\t{TEST_TARGET_ID} /* MyResumeUITests */,")
 add("\t\t\t);")
 add("\t\t};")
 add("/* End PBXProject section */")
@@ -287,6 +375,31 @@ add("\t\t\t);")
 add("\t\t\trunOnlyForDeploymentPostprocessing = 0;")
 add("\t\t};")
 add("/* End PBXSourcesBuildPhase section */")
+
+# 测试 target 的 Sources phase
+add("\n/* Begin PBXSourcesBuildPhase section (UITest) */")
+add(f"\t\t{TEST_SOURCES_PHASE} /* Sources */ = {{")
+add("\t\t\tisa = PBXSourcesBuildPhase;")
+add("\t\t\tbuildActionMask = 2147483647;")
+add("\t\t\tfiles = (")
+for name, _ in TEST_FILES:
+    add(f"\t\t\t\t{TEST_BUILD_FILE} /* {name} in Sources */,")
+add("\t\t\t);")
+add("\t\t\trunOnlyForDeploymentPostprocessing = 0;")
+add("\t\t};")
+add("/* End PBXSourcesBuildPhase section (UITest) */")
+
+# 测试 target 的 Frameworks phase
+add("\n/* Begin PBXFrameworksBuildPhase section (UITest) */")
+add(f"\t\t{TEST_FRAMEWORKS_PHASE} /* Frameworks */ = {{")
+add("\t\t\tisa = PBXFrameworksBuildPhase;")
+add("\t\t\tbuildActionMask = 2147483647;")
+add("\t\t\tfiles = (")
+add(f"\t\t\t\t{TEST_FRAMEWORK_BUILD_FILE} /* XCTest.framework in Frameworks */,")
+add("\t\t\t);")
+add("\t\t\trunOnlyForDeploymentPostprocessing = 0;")
+add("\t\t};")
+add("/* End PBXFrameworksBuildPhase section (UITest) */")
 
 # XCBuildConfiguration - project
 common_proj = [
@@ -367,6 +480,24 @@ debug_tgt = common_tgt
 release_tgt = common_tgt
 emit_config(TGT_DEBUG, "Debug", debug_tgt)
 emit_config(TGT_RELEASE, "Release", release_tgt)
+
+# 测试 target configs
+test_tgt = [
+    ("CODE_SIGN_STYLE", "Automatic"),
+    ("CURRENT_PROJECT_VERSION", "1"),
+    ("GENERATE_INFOPLIST_FILE", "YES"),
+    ("IPHONEOS_DEPLOYMENT_TARGET", "16.0"),
+    ("LD_RUNPATH_SEARCH_PATHS", '("$(inherited)", "@executable_path/Frameworks", "@loader_path/Frameworks")'),
+    ("MARKETING_VERSION", "1.0"),
+    ("PRODUCT_BUNDLE_IDENTIFIER", "com.myresume.app.MyResumeUITests"),
+    ("PRODUCT_NAME", '"$(TARGET_NAME)"'),
+    ("SWIFT_EMIT_LOC_STRINGS", "YES"),
+    ("SWIFT_VERSION", "5.0"),
+    ("TARGETED_DEVICE_FAMILY", '"1,2"'),
+    ("TEST_TARGET_NAME", "MyResume"),
+]
+emit_config(TEST_DEBUG, "Debug", test_tgt)
+emit_config(TEST_RELEASE, "Release", test_tgt)
 add("/* End XCBuildConfiguration section */")
 
 # XCConfigurationList
@@ -385,6 +516,15 @@ add("\t\t\tisa = XCConfigurationList;")
 add("\t\t\tbuildConfigurations = (")
 add(f"\t\t\t\t{TGT_DEBUG} /* Debug */,")
 add(f"\t\t\t\t{TGT_RELEASE} /* Release */,")
+add("\t\t\t);")
+add("\t\t\tdefaultConfigurationIsVisible = 0;")
+add("\t\t\tdefaultConfigurationName = Release;")
+add("\t\t};")
+add(f"\t\t{TEST_LIST} /* Build configuration list for PBXNativeTarget \"MyResumeUITests\" */ = {{")
+add("\t\t\tisa = XCConfigurationList;")
+add("\t\t\tbuildConfigurations = (")
+add(f"\t\t\t\t{TEST_DEBUG} /* Debug */,")
+add(f"\t\t\t\t{TEST_RELEASE} /* Release */,")
 add("\t\t\t);")
 add("\t\t\tdefaultConfigurationIsVisible = 0;")
 add("\t\t\tdefaultConfigurationName = Release;")

@@ -88,6 +88,57 @@ jobs:
           path: ios/MyResume-ios-source.zip
           if-no-files-found: error
 
+  uitest:
+    name: E2E UI 测试 (iOS 模拟器)
+    runs-on: macos-15-intel
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ios-native-app
+
+      - name: Show toolchain & simulators
+        run: |
+          xcodebuild -version
+          xcrun simctl list devices available | grep -E 'iPhone 1[5-9]' | head -5 || true
+
+      - name: 跑 UI 测试（内存 Mock API，无需后端）
+        shell: bash
+        working-directory: ios/MyResume
+        run: |
+          set -o pipefail
+          # 取一个可用的 iPhone 15+ 模拟器；xcodebuild 的 generic destination 会自动选。
+          xcodebuild test \
+            -project MyResume.xcodeproj \
+            -scheme MyResume \
+            -configuration Debug \
+            -sdk iphonesimulator \
+            -destination 'platform=iOS Simulator,name=iPhone 16' \
+            -derivedDataPath build/DerivedDataUITest \
+            -resultBundlePath build/MyResumeUI.xcresult \
+            CODE_SIGNING_ALLOWED=NO \
+            IPHONEOS_DEPLOYMENT_TARGET=16.0 \
+            2>&1 | tee ../uitest-raw.log
+
+      - name: 上传测试结果
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: MyResume-uitest-results
+          path: |
+            ios/uitest-raw.log
+            ios/MyResume/build/MyResumeUI.xcresult
+          if-no-files-found: ignore
+          retention-days: 14
+
+      - name: 失败摘要
+        if: failure()
+        run: |
+          echo "## UI 测试失败日志（tail）" >> "$GITHUB_STEP_SUMMARY"
+          echo '```' >> "$GITHUB_STEP_SUMMARY"
+          tail -n 150 ios/uitest-raw.log >> "$GITHUB_STEP_SUMMARY" || true
+          echo '```' >> "$GITHUB_STEP_SUMMARY"
+
   build:
     name: 构建未签名 IPA (macOS)
     runs-on: macos-15-intel

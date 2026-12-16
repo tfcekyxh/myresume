@@ -30,10 +30,14 @@ struct ResumeFormView: View {
             HStack(alignment: .top, spacing: 12) {
                 VStack(spacing: 12) {
                     Field("姓名") {
-                        TextField("", text: binding($draft.data.basic.name)).textFieldStyle(.roundedBorder)
+                        TextField("", text: binding($draft.data.basic.name))
+                            .textFieldStyle(.roundedBorder)
+                            .accessibilityIdentifier("form.basic.name")
                     }
                     Field("求职意向") {
-                        TextField("", text: binding($draft.data.basic.intention)).textFieldStyle(.roundedBorder)
+                        TextField("", text: binding($draft.data.basic.intention))
+                            .textFieldStyle(.roundedBorder)
+                            .accessibilityIdentifier("form.basic.intention")
                     }
                     HStack(spacing: 12) {
                         Field("性别") {
@@ -236,5 +240,6 @@ struct AddButton: View {
         }
         .buttonStyle(.bordered)
         .controlSize(.small)
+        .accessibilityIdentifier("form.add.\(title)")
     }
 }

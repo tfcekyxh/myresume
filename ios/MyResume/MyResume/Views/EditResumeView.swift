@@ -68,6 +68,7 @@ struct EditResumeView: View {
                 HStack {
                     Text(draft.saveStatus.text)
                         .font(.caption)
+                        .accessibilityIdentifier("edit.saveStatus")
                         .foregroundStyle(draft.saveStatus == .error ? .red : .secondary)
                     Spacer()
                 }
@@ -98,6 +99,7 @@ struct EditResumeView: View {
         }
         .buttonStyle(.bordered)
         .controlSize(.regular)
+        .accessibilityIdentifier("edit.toolbar.\(label)")
     }
 
     private func exportButton(format: String, label: String) -> some View {
@@ -111,6 +113,7 @@ struct EditResumeView: View {
         }
         .buttonStyle(.bordered)
         .disabled(busyAction != nil)
+        .accessibilityIdentifier("edit.export.\(format)")
     }
 
     private func export(format: String) async {

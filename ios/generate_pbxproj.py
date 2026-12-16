@@ -359,7 +359,6 @@ common_tgt = [
     ("SWIFT_EMIT_LOC_STRINGS", "YES"),
     ("SWIFT_VERSION", "5.0"),
     ("TARGETED_DEVICE_FAMILY", '"1,2"'),
-    ("DEVELOPMENT_ASSET_PATHS", '"MyResume/Preview Content"'),
 ]
 debug_tgt = common_tgt
 release_tgt = common_tgt

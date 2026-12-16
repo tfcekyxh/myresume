@@ -104,6 +104,7 @@ jobs:
         shell: bash
         run: |
           chmod +x ios/scripts/build-ios-ipa.sh
+          export BUNDLE_IDENTIFIER="com.myresume.app"
           set +e
           bash ios/scripts/build-ios-ipa.sh "$GITHUB_WORKSPACE/ios/build/output" 2>&1 | tee ios/build/ipa-build.log
           rc=${PIPESTATUS[0]}

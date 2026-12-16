@@ -1,84 +1,132 @@
-name: iOS Build (Xcode)
+name: iOS Build (Xcode + Swift 静态验证)
 
-# 在 GitHub 的 macOS runner 上真实编译 iOS 工程。
-# 本机没有 Xcode，这里用云端 Xcode 做权威编译验证；日志写回仓库 ios/BUILD-LOG.txt，
-# 便于在不依赖 Actions API 的情况下读取结果。
+# 目标：在 GitHub 上验证 iOS 工程。
+# - verify 任务：ubuntu + Swift 工具链，对所有源码做真实 swiftc 语法解析，
+#   并对不依赖 Apple 私有框架（UIKit/SwiftUI/PDFKit）的 Foundation 层做完整类型检查。
+#   这个任务在免费账号上也能立即运行。
+# - xcodebuild 任务：macOS runner 上用真正的 Xcode 编译整个 App（需账号有 macOS runner 额度）。
+#   本机无 Xcode，这是唯一能做「真编译」的地方；若账号无 macOS 容量会排队/取消，日志会注明。
 
 on:
   push:
     branches: [ios-native-app]
   workflow_dispatch:
 
-# 避免同一分支的多次推送互相取消；日志回写提交用 [skip ci] 不会再触发
 concurrency:
   group: ios-build-${{ github.ref }}
-  cancel-in-progress: false
+  cancel-in-progress: true
 
 permissions:
   contents: write
 
 jobs:
-  build:
-    runs-on: macos-13
+  verify:
+    name: Swift 静态验证 (Linux)
+    runs-on: ubuntu-latest
     steps:
-      - name: Checkout
-        uses: actions/checkout@v4
+      - uses: actions/checkout@v4
         with:
           ref: ios-native-app
 
-      - name: Select Xcode
-        run: sudo xcode-select -s /Applications/Xcode.app/Contents/Developer
+      - name: 安装 Swift 工具链
+        uses: swift-actions/setup-swift@v2
+        with:
+          swift-version: "6.0"
 
-      - name: Show toolchain
-        run: xcodebuild -version
+      - name: 版本
+        run: swift --version
 
-      - name: Build (iphonesimulator, no signing)
-        id: build
-        continue-on-error: true
-        working-directory: ios/MyResume
+      - name: 全量语法解析 (swiftc -parse)
         shell: bash
         run: |
-          set +e
-          xcodebuild \
-            -project MyResume.xcodeproj \
-            -target MyResume \
-            -configuration Debug \
-            -sdk iphonesimulator \
-            -destination 'generic/platform=iOS Simulator' \
-            IPHONEOS_DEPLOYMENT_TARGET=16.0 \
-            CODE_SIGNING_ALLOWED=NO \
-            build > ../build-raw.log 2>&1
-          echo "exit=$?" >> ../build-exit.txt
-          tail -n 120 ../build-raw.log
+          set -o pipefail
+          cd ios/MyResume/MyResume
+          fail=0
+          while IFS= read -r f; do
+            if ! swiftc -parse "$f" >/tmp/parse.out 2>&1; then
+              echo "PARSE FAIL: $f"
+              cat /tmp/parse.out
+              fail=1
+            fi
+          done < <(find . -name '*.swift' | sort)
+          if [ "$fail" -ne 0 ]; then echo "存在语法错误"; exit 1; fi
+          echo "全部 $(find . -name '*.swift' | wc -l) 个 Swift 文件语法解析通过"
 
-      - name: Collect result
+      - name: Foundation 层类型检查 (swiftc -typecheck)
+        shell: bash
+        run: |
+          set -o pipefail
+          cd ios/MyResume/MyResume
+          swiftc -typecheck \
+            Models/ResumeModels.swift Models/APIModels.swift \
+            Utils/DateFormatting.swift Utils/FontDetector.swift Utils/CommonTypes.swift \
+            Networking/AppConfig.swift Networking/APIClient.swift \
+            Services/APIServices.swift State/AppState.swift State/DraftViewModel.swift
+          echo "Foundation / 网络 / 服务 / 状态层类型检查通过"
+
+      - name: 工程结构校验
+        shell: bash
+        run: |
+          cd ios
+          python3 - <<'PY'
+          import re
+          from pathlib import Path
+          p = Path('MyResume/MyResume.xcodeproj/project.pbxproj').read_text()
+          nc = re.sub(r'/\*.*?\*/','',p,flags=re.S)
+          nc = re.sub(r'"(?:\\.|[^"\\])*"','""',nc)
+          bal = nc.count('{') - nc.count('}')
+          assert bal == 0, f'pbxproj 括号不平衡: {bal}'
+          defs = set(re.findall(r'^\s*([0-9A-F]{24})\s*(?:/\*.*?\*/)?\s*=\s*\{',p,re.M))
+          allids = set(re.findall(r'\b([0-9A-F]{24})\b',p))
+          assert not (allids - defs), f'未定义 ID: {allids-defs}'
+          src = Path('MyResume/MyResume')
+          disk = sorted(x.name for x in src.rglob('*.swift'))
+          missing = [f for f in disk if f not in p]
+          assert not missing, f'未被工程引用: {missing}'
+          print(f'pbxproj 结构 OK，{len(disk)} 个 Swift 文件全部被引用')
+          PY
+
+  xcode:
+    name: Xcode 真编译 (macOS)
+    runs-on: macos-13
+    continue-on-error: true
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ios-native-app
+      - name: Xcode 版本
+        run: xcodebuild -version
+      - name: 编译 (iphonesimulator, 免签名)
+        shell: bash
+        working-directory: ios/MyResume
+        run: |
+          set +e
+          xcodebuild -project MyResume.xcodeproj -target MyResume \
+            -configuration Debug -sdk iphonesimulator \
+            -destination 'generic/platform=iOS Simulator' \
+            IPHONEOS_DEPLOYMENT_TARGET=16.0 CODE_SIGNING_ALLOWED=NO \
+            build > ../build-raw.log 2>&1
+          echo "xcodebuild exit=$?"
+          tail -n 80 ../build-raw.log
+      - name: 汇总日志
         if: always()
         shell: bash
         working-directory: ios
         run: |
           {
-            echo "=== iOS Build Result ==="
-            echo "run_id: ${{ github.run_id }}"
-            echo "commit: ${{ github.sha }}"
-            echo "runner: macos-14 / $(xcodebuild -version 2>/dev/null | tr '\n' ' ')"
+            echo "=== Xcode 编译日志 (run ${{ github.run_id }}) ==="
+            echo "结论见 workflow 页面；下方为 xcodebuild 输出："
             echo ""
-            echo "=== exit code ==="
-            cat build-exit.txt 2>/dev/null || echo "missing"
-            echo ""
-            echo "=== xcodebuild full log ==="
-            cat build-raw.log 2>/dev/null || echo "missing"
+            cat build-raw.log 2>/dev/null || echo "未产生日志（多半是 macOS runner 未分配到）"
           } > BUILD-LOG.txt
-
-      - name: Publish log to branch
+      - name: 回写日志
         if: always()
         shell: bash
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add ios/BUILD-LOG.txt
-          if git diff --cached --quiet; then
-            echo "no log changes to commit"
-          else
+          if ! git diff --cached --quiet; then
             git commit -m "chore: 回写 iOS 编译日志 [skip ci]"
-            git push origin HEAD:ios-native-app
+            git push origin HEAD:ios-native-app || true
           fi

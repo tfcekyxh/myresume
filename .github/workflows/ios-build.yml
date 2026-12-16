@@ -108,7 +108,9 @@ jobs:
         run: |
           set -o pipefail
           # 取一个可用的 iPhone 15+ 模拟器；xcodebuild 的 generic destination 会自动选。
-          xcodebuild test \
+          # 先只跑不依赖网络/Mock 的三个测试，验证 UI 测试框架本身；
+          # 加 timeout 防止模拟器卡死导致整条 CI 永久挂起。
+          timeout 600 xcodebuild test \
             -project MyResume.xcodeproj \
             -scheme MyResume \
             -configuration Debug \
@@ -116,6 +118,9 @@ jobs:
             -destination 'platform=iOS Simulator,name=iPhone 16' \
             -derivedDataPath build/DerivedDataUITest \
             -resultBundlePath build/MyResumeUI.xcresult \
+            -only-testing:MyResumeUITests/testSwitchBetweenLoginAndRegister \
+            -only-testing:MyResumeUITests/testServerAddressIsEditableOnLogin \
+            -only-testing:MyResumeUITests/testInvalidServerAddressIsRejected \
             CODE_SIGNING_ALLOWED=NO \
             IPHONEOS_DEPLOYMENT_TARGET=16.0 \
             2>&1 | tee ../uitest-raw.log

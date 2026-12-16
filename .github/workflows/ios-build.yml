@@ -139,6 +139,20 @@ jobs:
           tail -n 150 ios/uitest-raw.log >> "$GITHUB_STEP_SUMMARY" || true
           echo '```' >> "$GITHUB_STEP_SUMMARY"
 
+      - name: 发布日志到诊断分支
+        if: failure()
+        run: |
+          set -euo pipefail
+          git config user.email "ci@users.noreply.github.com"
+          git config user.name "CI"
+          tail -n 400 ios/uitest-raw.log > /tmp/uitest.log 2>/dev/null || echo "no log" > /tmp/uitest.log
+          git checkout --orphan ci-uitest-log
+          git rm -rf . >/dev/null 2>&1 || true
+          cp /tmp/uitest.log uitest.log
+          git add -f uitest.log
+          git commit -m "UI test log for run $GITHUB_RUN_ID"
+          git push -f origin HEAD:ci-uitest-log
+
   build:
     name: 构建未签名 IPA (macOS)
     runs-on: macos-15-intel

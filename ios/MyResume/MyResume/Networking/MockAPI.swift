@@ -70,8 +70,10 @@ final class MockAPIURLProtocol: URLProtocol {
         let status = result.status
         let contentType = result.contentType
         let payload = result.data
+        var headers = ["Content-Type": contentType]
+        if let disposition = result.disposition { headers["Content-Disposition"] = disposition }
         let response = HTTPURLResponse(url: url, statusCode: status, httpVersion: "HTTP/1.1",
-                                       headerFields: ["Content-Type": contentType, "Content-Disposition": result.disposition])!
+                                       headerFields: headers)!
         client?.urlProtocol(self, didReceive: response, cacheStoragePolicy: .notAllowed)
         client?.urlProtocol(self, didLoad: payload)
         client?.urlProtocolDidFinishLoading(self)

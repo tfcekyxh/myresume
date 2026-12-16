@@ -185,22 +185,22 @@ enum ZipReader {
         // COMPRESSION_DEFLATE 在 Swift 里没有导入（C 的 #define 'dlte'），用其原始值。
         let deflateAlgorithm = UInt32(0x646C7465) // 'dlte'
 
-        let status = output.withUnsafeMutableBytes { outBuf -> compression_status in
-            // Swift 里 compression_stream 是带成员初始化器的结构体。
-            var stream = compression_stream(
-                dst_ptr: outBuf.baseAddress?.assumingMemoryBound(to: UInt8.self),
-                dst_size: capacity,
-                src_ptr: nil,
-                src_size: 0,
-                state: nil
-            )
-            guard compression_stream_init(&stream, COMPRESSION_STREAM_DECODE, deflateAlgorithm)
-                    != COMPRESSION_STATUS_ERROR else { return COMPRESSION_STATUS_ERROR }
-            defer { compression_stream_destroy(&stream) }
-
-            return data.withUnsafeBytes { inBuf -> compression_status in
-                stream.src_ptr = inBuf.baseAddress?.assumingMemoryBound(to: UInt8.self)
-                stream.src_size = data.count
+        // compression_stream 在 Swift 里是 C 结构体，字段用 withUnsafe* 拿到的非可选指针赋值。
+        // 先在闭包内用输出缓冲构造，再在输入闭包里替换 src_ptr。
+        let status: compression_status = output.withUnsafeMutableBytes { outBuf in
+            data.withUnsafeBytes { inBuf -> compression_status in
+                guard let outBase = outBuf.baseAddress,
+                      let inBase = inBuf.baseAddress else { return COMPRESSION_STATUS_ERROR }
+                var stream = compression_stream(
+                    dst_ptr: outBase.assumingMemoryBound(to: UInt8.self),
+                    dst_size: capacity,
+                    src_ptr: inBase.assumingMemoryBound(to: UInt8.self),
+                    src_size: data.count,
+                    state: nil
+                )
+                guard compression_stream_init(&stream, COMPRESSION_STREAM_DECODE, deflateAlgorithm)
+                        != COMPRESSION_STATUS_ERROR else { return COMPRESSION_STATUS_ERROR }
+                defer { compression_stream_destroy(&stream) }
                 // 一次性喂入全部输入、输出缓冲足够大时，一次 process 即可完成。
                 let s = compression_stream_process(&stream, 0)
                 if s == COMPRESSION_STATUS_OK || s == COMPRESSION_STATUS_END {

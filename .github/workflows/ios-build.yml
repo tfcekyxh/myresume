@@ -57,13 +57,16 @@ jobs:
         run: |
           set -o pipefail
           cd ios/MyResume/MyResume
+          # 注意：State/*.swift 依赖 SwiftUI 的 ObservableObject/@Published，
+          # 而 SwiftUI 是 Apple 私有框架，Linux Swift 工具链没有该模块，无法在此类型检查。
+          # 这部分由 macOS/xcode 任务或本地 Xcode 覆盖。这里检查纯 Foundation 层。
           swiftc -typecheck \
             Models/ResumeModels.swift Models/APIModels.swift \
             Utils/DateFormatting.swift Utils/FontDetector.swift Utils/CommonTypes.swift \
             Networking/AppConfig.swift Networking/APIClient.swift \
-            Services/APIServices.swift State/AppState.swift State/DraftViewModel.swift \
+            Services/APIServices.swift \
             2>&1 | tee ../../typecheck.log
-          echo "Foundation / 网络 / 服务 / 状态层类型检查通过"
+          echo "Foundation / 网络 / 服务层类型检查通过"
 
       - name: 工程结构校验
         shell: bash

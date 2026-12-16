@@ -16,8 +16,11 @@ FILES = [
     ("Models/ResumeModels.swift",         "Models",    "sources"),
     ("Models/APIModels.swift",            "Models",    "sources"),
     ("Networking/AppConfig.swift",        "Networking","sources"),
-    ("Networking/APIClient.swift",        "Networking","sources"),
-    ("Networking/MockAPI.swift",          "Networking","sources"),
+    ("Storage/LocalDatabase.swift",       "Storage",   "sources"),
+    ("Storage/ZipWriter.swift",           "Storage",   "sources"),
+    ("Storage/LocalDocxExporter.swift",   "Storage",   "sources"),
+    ("Storage/LocalPdfExporter.swift",    "Storage",   "sources"),
+    ("Storage/LocalResumeParser.swift",   "Storage",   "sources"),
     ("Services/APIServices.swift",        "Services",  "sources"),
     ("State/AppState.swift",              "State",     "sources"),
     ("State/DraftViewModel.swift",        "State",     "sources"),
@@ -26,7 +29,6 @@ FILES = [
     ("Utils/CommonTypes.swift",           "Utils",     "sources"),
     ("Utils/iOSBridges.swift",            "Utils",     "sources"),
     ("Views/RootView.swift",              "Views",     "sources"),
-    ("Views/LoginView.swift",             "Views",     "sources"),
     ("Views/SettingsView.swift",          "Views",     "sources"),
     ("Views/ResumeListView.swift",        "Views",     "sources"),
     ("Views/ResumeDetailView.swift",      "Views",     "sources"),
@@ -90,6 +92,7 @@ GROUP_IDS = {
     "Models": nid(),
     "Networking": nid(),
     "Services": nid(),
+    "Storage": nid(),
     "State": nid(),
     "Utils": nid(),
     "Views": nid(),
@@ -99,6 +102,7 @@ GROUP_NAMES = {
     "Models": "Models",
     "Networking": "Networking",
     "Services": "Services",
+    "Storage": "Storage",
     "State": "State",
     "Utils": "Utils",
     "Views": "Views",
@@ -178,7 +182,7 @@ add("/* End PBXFrameworksBuildPhase section */")
 add("\n/* Begin PBXGroup section */")
 # main group children: sub groups + files at root + products
 children = []
-for key in ["Models", "Networking", "Services", "State", "Utils", "Views"]:
+for key in ["Models", "Networking", "Services", "State", "Utils", "Storage", "Views"]:
     children.append(f"{GROUP_IDS[key]} /* {key} */")
 children.append(f"{PRODUCTS_GROUP} /* Products */")
 # 测试源码在 ios/MyResume/MyResumeUITests/，相对主 group 的 path=MyResume 要往上一级
@@ -199,7 +203,7 @@ add("\t\t\tsourceTree = \"<group>\";")
 add("\t\t};")
 
 # sub groups
-for key in ["Models", "Networking", "Services", "State", "Utils", "Views"]:
+for key in ["Models", "Networking", "Services", "State", "Utils", "Storage", "Views"]:
     if key == "Views":
         kids = [f"{GROUP_IDS['ResumeForm']} /* ResumeForm */"]
     else:
@@ -470,6 +474,7 @@ common_tgt = [
     ("INFOPLIST_KEY_UIApplicationSceneManifest_Generation", "YES"),
     ("LD_RUNPATH_SEARCH_PATHS", '("$(inherited)", "@executable_path/Frameworks")'),
     ("MARKETING_VERSION", "1.0"),
+    ("OTHER_LDFLAGS", '"$(inherited)", -lsqlite3'),
     ("PRODUCT_BUNDLE_IDENTIFIER", "com.myresume.app"),
     ("PRODUCT_NAME", '"$(TARGET_NAME)"'),
     ("SWIFT_EMIT_LOC_STRINGS", "YES"),

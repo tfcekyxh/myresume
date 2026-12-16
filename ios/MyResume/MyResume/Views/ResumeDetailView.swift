@@ -4,7 +4,6 @@ import SwiftUI
 /// 用 Picker 分段控件在「正在编辑」与「已归档的简历版本」间切换，
 /// 等价 Web 的两个 tab（/edit 与 /versions）。
 struct ResumeDetailView: View {
-    @EnvironmentObject var appState: AppState
     @Binding var path: NavigationPath
     let resumeId: String
     let title: String
@@ -38,9 +37,7 @@ struct ResumeDetailView: View {
         .navigationTitle(title)
         .navigationBarTitleDisplayMode(.inline)
         .onAppear {
-            if let username = appState.currentUser?.username {
-                AppConfig.rememberLastResume(username, resumeId: resumeId)
-            }
+            AppConfig.rememberLastResume("local", resumeId: resumeId)
         }
     }
 }

@@ -1,53 +1,43 @@
 import SwiftUI
 
-/// 设置页：配置服务端地址。
-/// 这是原生版相对 Web 版新增的页面——Web 前后端同源，无需此项；App 必须知道连哪台服务。
+/// 设置页（本地版）：数据备份入口、清空数据、关于。
+/// 本地版无服务端地址、无账号体系——所有数据都在本机 SQLite。
 struct SettingsView: View {
     @Environment(\.dismiss) private var dismiss
-    @EnvironmentObject var appState: AppState
-    @State private var baseURL = AppConfig.baseURL
+    @Binding var path: NavigationPath
+    @State private var showClearConfirm = false
+    @State private var cleared = false
+    @State private var error: String?
 
     var body: some View {
         NavigationStack {
             Form {
-                Section("服务端") {
-                    Field("接口地址") {
-                        TextField("http://192.168.1.10:3000", text: $baseURL)
-                            .textInputAutocapitalization(.never)
-                            .autocorrectionDisabled()
-                            .keyboardType(.URL)
-                            .textFieldStyle(.roundedBorder)
-                    }
-                    Text("填写后端服务根地址，不含 /api 与结尾斜杠。手机上调试请把 localhost 换成电脑的局域网 IP，并确保手机与电脑同网络。线上填 Railway 分配的 https 域名。")
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
-                }
+                if let error { Section { ErrorBanner(message: error) } }
 
-                if AppConfig.needsAppTransportSecurityException {
-                    Section {
-                        Label("使用 http 局域网地址需已在 Info.plist 开启 NSAllowsLocalNetworking",
-                              systemImage: "info.circle")
-                            .font(.caption)
-                            .foregroundStyle(.orange)
+                Section {
+                    Button {
+                        dismiss()
+                        path.append(Route.admin)
+                    } label: {
+                        Label("数据备份与迁移", systemImage: "externaldrive")
                     }
+                } footer: {
+                    Text("导出或导入整库备份（含全部简历、版本与证件照），用于备份或换机迁移。")
                 }
 
                 Section {
-                    Button("保存并重新登录") {
-                        AppConfig.baseURL = baseURL
-                        Task {
-                            await appState.logout()
-                            dismiss()
-                        }
+                    Button("清空全部数据", role: .destructive) {
+                        showClearConfirm = true
                     }
-                    .frame(maxWidth: .infinity)
+                } footer: {
+                    Text("删除本机保存的所有简历、版本与证件照，不可撤销。建议先导出备份。")
                 }
 
-                Section("当前账号") {
-                    Text(appState.currentUser?.username ?? "未登录")
-                    if appState.isAdmin {
-                        Label("管理员", systemImage: "shield.checkered")
-                    }
+                Section("关于") {
+                    LabeledContent("版本", value: "1.0（本地版）")
+                    LabeledContent("数据存储", value: "仅本机，不联网")
+                    Text("全部数据保存在此设备的 App 沙盒内，应用不会向任何服务器发送简历内容。")
+                        .font(.caption).foregroundStyle(.secondary)
                 }
             }
             .navigationTitle("设置")
@@ -56,6 +46,26 @@ struct SettingsView: View {
                 ToolbarItem(placement: .navigationBarTrailing) {
                     Button("关闭") { dismiss() }
                 }
+            }
+            .alert("清空全部数据？", isPresented: $showClearConfirm) {
+                Button("取消", role: .cancel) {}
+                Button("确认清空", role: .destructive) {
+                    Task {
+                        do {
+                            try await BackupService.clearAll()
+                            cleared = true
+                        } catch {
+                            self.error = errorMessage(error)
+                        }
+                    }
+                }
+            } message: {
+                Text("本机的所有简历、版本与证件照都会被永久删除，且无法恢复。")
+            }
+            .alert("已清空", isPresented: $cleared) {
+                Button("知道了") { dismiss() }
+            } message: {
+                Text("本地数据已全部删除。")
             }
         }
     }

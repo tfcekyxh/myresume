@@ -1,157 +1,212 @@
 import Foundation
 
-// MARK: - 认证服务
+/// 本地版服务层：所有方法签名与原来的网络版保持一致，视图层无需改动。
+/// 内部一律走 LocalDatabase / Local*Exporter，不发起任何网络请求。
+/// 枚举名保留（ResumeService / VersionService 等）是为了最小化视图改动。
 
-/// 对应 client/src/lib/auth.ts。
+// MARK: - 认证（本地版为单用户，固定身份）
+
 enum AuthService {
-    static func currentUser() async throws -> CurrentUser? {
-        do {
-            return try await APIClient.shared.request("/auth/me")
-        } catch let error as APIError where error.isUnauthorized {
-            return nil // 未登录不算错误，与 Web 的 useCurrentUser 一致
-        }
+    /// 本地版始终有一个"用户"，仅供 UI 显示，不涉及登录。
+    static func currentUser() -> CurrentUser? {
+        CurrentUser(id: "local", username: "本地", isAdmin: true)
     }
 
     static func login(username: String, password: String) async throws -> CurrentUser {
-        let body = ["username": username, "password": password]
-        return try await APIClient.shared.request("/auth/login", method: "POST", body: body)
+        currentUser()!
     }
 
     static func register(username: String, password: String) async throws -> CurrentUser {
-        let body = ["username": username, "password": password]
-        return try await APIClient.shared.request("/auth/register", method: "POST", body: body)
+        currentUser()!
     }
 
-    static func logout() async throws {
-        try await APIClient.shared.requestNoBody("/auth/logout", method: "POST")
-    }
+    static func logout() async throws {}
 }
 
 // MARK: - 简历服务
 
-/// 对应 client/src/lib/resume.ts。
 enum ResumeService {
     static func list() async throws -> [ResumeListItem] {
-        try await APIClient.shared.request("/resumes")
+        LocalDatabase.shared.listResumes()
     }
 
     static func detail(id: String) async throws -> ResumeRecord {
-        try await APIClient.shared.request("/resumes/\(id)")
+        guard let record = LocalDatabase.shared.detail(id: id) else {
+            throw LocalError.notFound("简历不存在或已删除")
+        }
+        return record
     }
 
     static func create(title: String) async throws -> ResumeListItem {
-        try await APIClient.shared.request("/resumes", method: "POST", body: ["title": title])
+        LocalDatabase.shared.createResume(title: title)
     }
 
     static func rename(id: String, title: String) async throws -> ResumeListItem {
-        try await APIClient.shared.request("/resumes/\(id)", method: "PATCH", body: ["title": title])
+        guard let item = LocalDatabase.shared.renameResume(id: id, title: title) else {
+            throw LocalError.notFound("简历不存在或已删除")
+        }
+        return item
     }
 
     static func delete(id: String) async throws {
-        try await APIClient.shared.requestNoBody("/resumes/\(id)", method: "DELETE")
+        LocalDatabase.shared.deleteResume(id: id)
     }
 
-    /// 草稿自动保存：整体 PATCH { data }。
+    /// 草稿自动保存：整体覆盖 data。
     static func saveDraft(id: String, data: ResumeData) async throws -> DraftSaveResponse {
-        try await APIClient.shared.request("/resumes/\(id)/draft", method: "PATCH", body: ["data": data])
+        guard let result = LocalDatabase.shared.saveDraft(id: id, data: data) else {
+            throw LocalError.notFound("简历不存在或已删除")
+        }
+        return result
     }
 }
 
 // MARK: - 版本服务
 
-/// 对应 client/src/lib/versions.ts。
 enum VersionService {
     static func list(resumeId: String) async throws -> [VersionSummary] {
-        try await APIClient.shared.request("/resumes/\(resumeId)/versions")
+        LocalDatabase.shared.listVersions(resumeId: resumeId)
     }
 
     static func detail(resumeId: String, versionId: String) async throws -> VersionDetail {
-        try await APIClient.shared.request("/resumes/\(resumeId)/versions/\(versionId)")
+        guard let detail = LocalDatabase.shared.versionDetail(resumeId: resumeId, versionId: versionId) else {
+            throw LocalError.notFound("版本不存在或已删除")
+        }
+        return detail
     }
 
-    /// 存档：POST { note }。
+    /// 存档：把当前草稿与照片存成只读快照。
     static func create(resumeId: String, note: String) async throws -> VersionSummary {
-        try await APIClient.shared.request("/resumes/\(resumeId)/versions", method: "POST", body: ["note": note])
+        let db = LocalDatabase.shared
+        guard let record = db.detail(id: resumeId) else {
+            throw LocalError.notFound("简历不存在或已删除")
+        }
+        let photo = db.getPhoto(resumeId: resumeId)?.data
+        guard let version = db.createVersion(resumeId: resumeId, note: note,
+                                             data: record.data, photoBase64: photo) else {
+            throw LocalError.saveFailed("存档失败")
+        }
+        return version
     }
 
     static func delete(resumeId: String, versionId: String) async throws {
-        try await APIClient.shared.requestNoBody(
-            "/resumes/\(resumeId)/versions/\(versionId)", method: "DELETE")
+        LocalDatabase.shared.deleteVersion(resumeId: resumeId, versionId: versionId)
     }
 
     static func restore(resumeId: String, versionId: String) async throws {
-        try await APIClient.shared.requestNoBody(
-            "/resumes/\(resumeId)/versions/\(versionId)/restore", method: "POST")
+        LocalDatabase.shared.restoreVersion(resumeId: resumeId, versionId: versionId)
     }
 
-    /// 管理员：把版本快照做成 docx + PDF 发到配置的邮箱。
-    static func emailVersion(
-        resumeId: String,
-        versionId: String,
-        fontFamily: String
-    ) async throws -> EmailVersionResponse {
-        try await APIClient.shared.request(
-            "/admin/resumes/\(resumeId)/versions/\(versionId)/email",
-            method: "POST",
-            body: ["fontFamily": fontFamily]
-        )
+    /// 本地版无邮件能力：导出快照文件由用户自行发送。
+    static func emailVersion(resumeId: String, versionId: String,
+                             fontFamily: String) async throws -> EmailVersionResponse {
+        throw LocalError.unsupported("本地版不支持邮件发送，请用「导出」后自行发送文件")
     }
 }
 
 // MARK: - 照片服务
 
-/// 对应 client/src/lib/photo.ts。
 enum PhotoService {
     static func get(resumeId: String) async throws -> PhotoRecord {
-        try await APIClient.shared.request("/resumes/\(resumeId)/photo")
+        guard let photo = LocalDatabase.shared.getPhoto(resumeId: resumeId) else {
+            throw LocalError.notFound("还没有证件照")
+        }
+        return photo
     }
 
-    /// base64（无 data URL 前缀）直接上传。
     static func upload(resumeId: String, base64: String) async throws -> IdResponse {
-        try await APIClient.shared.request(
-            "/resumes/\(resumeId)/photo", method: "POST", body: ["data": base64])
+        guard let result = LocalDatabase.shared.setPhoto(resumeId: resumeId, base64: base64) else {
+            throw LocalError.saveFailed("保存证件照失败")
+        }
+        return result
     }
 }
 
-// MARK: - 导入解析服务
+// MARK: - 导入解析（本地规则，不再调 AI）
 
-/// 对应 client/src/lib/import.ts。结构化解析在服务端调大模型，App 只传文本。
 enum ImportService {
     static func parse(text: String) async throws -> ResumeData {
-        let response: ImportParseResponse = try await APIClient.shared.request(
-            "/import/parse", method: "POST", body: ["text": text])
-        return response.data
+        LocalResumeParser.parse(text)
     }
 }
 
-// MARK: - 导出服务
+// MARK: - 导出（本地生成）
 
-/// 对应 client/src/components/export-button.tsx。
 enum ExportService {
-    /// 返回文件字节与服务端建议的文件名；fontFamily 仅 docx 需要。
+    /// 返回文件字节与建议文件名；fontFamily 仅 docx 需要。
     static func export(resumeId: String, format: String, fontFamily: String? = nil) async throws -> (Data, String?) {
-        var body: [String: String]? = nil
-        if format == "docx" {
-            body = ["fontFamily": fontFamily ?? FontDetector.fallbackFamily]
+        let db = LocalDatabase.shared
+        guard let record = db.detail(id: resumeId) else {
+            throw LocalError.notFound("简历不存在或已删除")
         }
-        return try await APIClient.shared.download(
-            "/resumes/\(resumeId)/export/\(format)", method: "POST", body: body)
+        let font = fontFamily ?? FontDetector.fallbackFamily
+        let filename: String
+        let bytes: Data
+        switch format.lowercased() {
+        case "docx":
+            var photoData: Data?
+            if let base64 = db.getPhoto(resumeId: resumeId)?.data {
+                photoData = Data(base64Encoded: base64)
+            }
+            bytes = LocalDocxExporter.export(data: record.data, photoJPEG: photoData, fontFamily: font)
+            filename = "简历-\(record.title)-\(DateFormatting.fileDate()).docx"
+        case "pdf":
+            bytes = LocalPdfExporter.export(data: record.data, fontFamily: font)
+            filename = "简历-\(record.title)-\(DateFormatting.fileDate()).pdf"
+        default:
+            throw LocalError.unsupported("不支持的导出格式：\(format)")
+        }
+        return (bytes, filename)
     }
 }
 
-// MARK: - 管理员备份服务
+// MARK: - 备份（本地全量 JSON）
 
-/// 对应 client/src/lib/backup.ts。
 enum BackupService {
     static func download() async throws -> (Data, String?) {
-        try await APIClient.shared.download("/admin/backup", method: "GET")
+        let snapshot = LocalDatabase.shared.exportSnapshot()
+        let encoder = JSONEncoder()
+        encoder.outputFormatting = [.prettyPrinted, .sortedKeys]
+        let data = try encoder.encode(snapshot)
+        return (data, "myresume-backup-\(DateFormatting.fileDate()).json")
     }
 
     static func validate(fileData: Data) async throws -> SnapshotSummary {
-        try await APIClient.shared.uploadBinary("/admin/backup/validate", data: fileData)
+        let snapshot = try decodeSnapshot(fileData)
+        return SnapshotSummary(users: 1, resumes: snapshot.resumes.count,
+                               photos: snapshot.resumes.filter { $0.photoBase64 != nil }.count
+                                + snapshot.versions.filter { $0.photoBase64 != nil }.count,
+                               versions: snapshot.versions.count)
     }
 
     static func `import`(fileData: Data) async throws -> SnapshotSummary {
-        try await APIClient.shared.uploadBinary("/admin/backup/import", data: fileData)
+        let snapshot = try decodeSnapshot(fileData)
+        return LocalDatabase.shared.importSnapshot(snapshot)
+    }
+
+    static func clearAll() async throws {
+        try LocalDatabase.shared.resetAll()
+    }
+
+    private static func decodeSnapshot(_ data: Data) throws -> BackupSnapshot {
+        do {
+            return try JSONDecoder().decode(BackupSnapshot.self, from: data)
+        } catch {
+            throw LocalError.saveFailed("备份文件无法识别：\(error.localizedDescription)")
+        }
+    }
+}
+
+// MARK: - 本地错误
+
+enum LocalError: Error, LocalizedError {
+    case notFound(String)
+    case saveFailed(String)
+    case unsupported(String)
+
+    var errorDescription: String? {
+        switch self {
+        case .notFound(let m), .saveFailed(let m), .unsupported(let m): return m
+        }
     }
 }

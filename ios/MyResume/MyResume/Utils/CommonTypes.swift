@@ -5,6 +5,22 @@ enum AsyncState {
     case idle, busy, done
 }
 
+/// 兼容旧代码里可能出现的错误类型；本地版主要用 LocalError。
+struct APIError: Error, LocalizedError {
+    let status: Int
+    let message: String
+    let issues: [String]?
+
+    init(status: Int, message: String, issues: [String]? = nil) {
+        self.status = status
+        self.message = message
+        self.issues = issues
+    }
+
+    var errorDescription: String? { message }
+    var isUnauthorized: Bool { status == 401 }
+}
+
 /// 把任意错误转成可展示的中文文案。放在 Foundation 层，避免状态/服务依赖 UI 文件。
 func errorMessage(_ error: Error) -> String {
     if let api = error as? APIError { return api.message }

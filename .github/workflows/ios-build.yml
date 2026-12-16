@@ -48,12 +48,15 @@ jobs:
         shell: bash
         run: |
           cd ios/MyResume/MyResume
+          # SQLite3 / CoreText / PDFKit 相关的存储与导出层依赖 Apple SDK，
+          # Linux 工具链没有这些 module，交给 macOS 的 xcode/uitest 任务真编译。
+          # 这里检查纯 Foundation 的模型 / 工具 / 解析器。
           swiftc -typecheck \
             Models/ResumeModels.swift Models/APIModels.swift \
             Utils/DateFormatting.swift Utils/FontDetector.swift Utils/CommonTypes.swift \
-            Networking/AppConfig.swift Networking/APIClient.swift \
-            Services/APIServices.swift
-          echo "Foundation / 网络 / 服务层类型检查通过"
+            Networking/AppConfig.swift \
+            Storage/ZipWriter.swift Storage/LocalResumeParser.swift
+          echo "Foundation / 模型 / 工具 / 解析器类型检查通过"
 
       - name: 工程结构校验
         shell: bash

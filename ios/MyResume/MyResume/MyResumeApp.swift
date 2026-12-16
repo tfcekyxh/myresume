@@ -1,7 +1,6 @@
 import SwiftUI
 
-/// App 入口，对应 Web 的 main.tsx + App.tsx 的路由根。
-/// 会话恢复放在 .task 里；进入前台时再探测一次，覆盖「服务端会话已过期」的情况。
+/// App 入口。本地版无需登录与会话恢复，直接进主界面。
 @main
 struct MyResumeApp: App {
     @StateObject private var appState = AppState()
@@ -10,9 +9,6 @@ struct MyResumeApp: App {
         WindowGroup {
             RootView()
                 .environmentObject(appState)
-                .task {
-                    await appState.restoreSession()
-                }
         }
     }
 }

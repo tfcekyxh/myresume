@@ -3,7 +3,6 @@ import SwiftUI
 /// 版本记录页，对应 Web 的 VersionsPage。
 /// 顶部固定「当前草稿」；历史版本可查看 / 恢复 / 删除；管理员可发送到邮箱。
 struct VersionsView: View {
-    @EnvironmentObject var appState: AppState
     @Binding var path: NavigationPath
     let resumeId: String
     let title: String
@@ -17,6 +16,7 @@ struct VersionsView: View {
     @State private var restoreTarget: VersionSummary?
     @State private var deleteTarget: VersionSummary?
     @State private var toastMessage: String?
+    @State private var shareURL: URL?
 
     init(resumeId: String, title: String, path: Binding<NavigationPath>) {
         self.resumeId = resumeId
@@ -58,6 +58,11 @@ struct VersionsView: View {
             Button("确认删除", role: .destructive) { if let t = deleteTarget { Task { await delete(t) } } }
         } message: {
             Text("只删除该条版本记录，不影响当前草稿与其他版本。此操作不可撤销。")
+        }
+        .sheet(isPresented: Binding(
+            get: { shareURL != nil }, set: { if !$0 { shareURL = nil } }
+        )) {
+            if let shareURL { ShareSheet(items: [shareURL]) }
         }
         .overlay(alignment: .bottom) {
             if let toastMessage {
@@ -127,9 +132,8 @@ struct VersionsView: View {
                         HStack(spacing: 8) {
                             Button("查看") { Task { await loadVersion(version) } }
                             .accessibilityIdentifier("versions.view.\(version.id)")
-                            if appState.isAdmin {
-                                Button("发送到邮箱") { Task { await email(version) } }
-                            }
+                            Button("导出 Word") { Task { await exportVersion(version) } }
+                            .accessibilityIdentifier("versions.export.\(version.id)")
                             Button("恢复") { restoreTarget = version }
                             .accessibilityIdentifier("versions.restore.\(version.id)")
                             Button("删除", role: .destructive) { deleteTarget = version }
@@ -180,11 +184,15 @@ struct VersionsView: View {
         } catch { self.error = errorMessage(error) }
     }
 
-    private func email(_ version: VersionSummary) async {
+    private func exportVersion(_ version: VersionSummary) async {
         do {
-            let result = try await VersionService.emailVersion(
-                resumeId: resumeId, versionId: version.id, fontFamily: FontBridge.detectDocxFont())
-            showToast("已发送到 \(result.to.joined(separator: "、"))")
+            let detail = try await VersionService.detail(resumeId: resumeId, versionId: version.id)
+            let photo = detail.photo?.data.flatMap { Data(base64Encoded: $0) }
+            let bytes = LocalDocxExporter.export(
+                data: detail.snapshot, photoJPEG: photo,
+                fontFamily: FontBridge.detectDocxFont())
+            shareURL = FileSharing.temporaryFile(
+                data: bytes, suggestedName: "版本-\(title)-\(DateFormatting.fileDate()).docx")
         } catch { self.error = errorMessage(error) }
     }
 

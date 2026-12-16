@@ -52,6 +52,17 @@ struct VersionDetail: Codable, Equatable, Identifiable {
         case id, note, createdAt, snapshot, photoId, photo
     }
 
+    /// 本地数据库构造用（自定义 init(from:) 后合成的成员初始化器会消失）。
+    init(id: String, note: String?, createdAt: String, snapshot: ResumeData,
+         photoId: String?, photo: PhotoRecord?) {
+        self.id = id
+        self.note = note
+        self.createdAt = createdAt
+        self.snapshot = snapshot
+        self.photoId = photoId
+        self.photo = photo
+    }
+
     init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
         id = try c.decode(String.self, forKey: .id)

@@ -1,21 +1,9 @@
 import SwiftUI
 
-/// 根视图：对应 App.tsx 的鉴权路由守卫。
-/// 未登录 → LoginView；已登录 → 主导航（简历列表为根，push 编辑/版本/备份）。
+/// 根视图：本地版无需登录，直接进入主导航（简历列表为根，push 编辑/版本/备份）。
 struct RootView: View {
-    @EnvironmentObject var appState: AppState
-
     var body: some View {
-        Group {
-            if appState.isCheckingSession {
-                LoadingView()
-            } else if appState.currentUser == nil {
-                LoginView()
-            } else {
-                MainNavigationView()
-            }
-        }
-        .animation(.default, value: appState.isCheckingSession)
+        MainNavigationView()
     }
 }
 
@@ -50,7 +38,7 @@ struct MainNavigationView: View {
                     }
                 }
                 .sheet(isPresented: $showSettings) {
-                    SettingsView()
+                    SettingsView(path: $path)
                 }
         }
     }

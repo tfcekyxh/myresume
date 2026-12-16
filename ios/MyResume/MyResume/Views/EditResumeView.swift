@@ -3,7 +3,6 @@ import SwiftUI
 /// 编辑页，对应 Web 的 EditPage + ResumeForm。
 /// 工具栏：导入简历 / 存档 / 导出 Word / 导出 PDF；下方是 7 个固定模块表单。
 struct EditResumeView: View {
-    @EnvironmentObject var appState: AppState
     @Binding var path: NavigationPath
     let resumeId: String
     let title: String

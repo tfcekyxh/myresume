@@ -3,7 +3,6 @@ import SwiftUI
 /// 简历列表页，对应 Web 的 ResumeListPage。
 /// 新建 / 重命名 / 删除 / 登出 / 管理员入口；登录后默认跳回最近编辑的那份。
 struct ResumeListView: View {
-    @EnvironmentObject var appState: AppState
     @Binding var path: NavigationPath
 
     @State private var resumes: [ResumeListItem] = []
@@ -86,22 +85,6 @@ struct ResumeListView: View {
                 }
                 .accessibilityIdentifier("resume.create")
             }
-            ToolbarItem(placement: .navigationBarLeading) {
-                Menu {
-                    if appState.isAdmin {
-                        Button {
-                            path.append(Route.admin)
-                        } label: {
-                            Label("数据备份", systemImage: "externaldrive")
-                        }
-                    }
-                    Button("登出", role: .destructive) {
-                        Task { await appState.logout() }
-                    }
-                } label: {
-                    Image(systemName: "line.3.horizontal")
-                }
-            }
         }
         .refreshable { await load() }
         .task { await load(); await jumpToLastResume() }
@@ -153,8 +136,7 @@ struct ResumeListView: View {
 
     /// 对应 Web 的 lastResumeEditTarget：有最近编辑记录则直接进那份。
     private func jumpToLastResume() async {
-        guard let username = appState.currentUser?.username,
-              let lastId = AppConfig.lastResumeId(for: username),
+        guard let lastId = AppConfig.lastResumeId(for: "local"),
               let target = resumes.first(where: { $0.id == lastId }) else { return }
         path.append(Route.edit(id: target.id, title: target.title))
     }
@@ -162,9 +144,7 @@ struct ResumeListView: View {
     private func remove(_ resume: ResumeListItem) async {
         do {
             try await ResumeService.delete(id: resume.id)
-            if let username = appState.currentUser?.username {
-                AppConfig.forgetLastResume(username, resumeId: resume.id)
-            }
+            AppConfig.forgetLastResume("local", resumeId: resume.id)
             resumes.removeAll { $0.id == resume.id }
         } catch {
             self.error = errorMessage(error)

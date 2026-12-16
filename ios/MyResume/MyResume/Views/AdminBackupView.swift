@@ -54,8 +54,11 @@ struct AdminBackupView: View {
                 Task { await validate(url) }
             }
         }
-        .sheet(item: $shareURL) { url in
-            ShareSheet(items: [url])
+        .sheet(isPresented: Binding(
+            get: { shareURL != nil },
+            set: { if !$0 { shareURL = nil } }
+        )) {
+            if let shareURL { ShareSheet(items: [shareURL]) }
         }
         .alert("确认导入这份备份？", isPresented: Binding(
             get: { pending != nil }, set: { if !$0 { pending = nil } }

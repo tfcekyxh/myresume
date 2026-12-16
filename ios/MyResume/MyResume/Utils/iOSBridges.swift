@@ -1,4 +1,5 @@
 import Foundation
+import SwiftUI
 import UIKit
 import PhotosUI
 import UniformTypeIdentifiers
@@ -18,19 +19,20 @@ enum PhotoCompressor {
     /// 把选中的照片压缩成目标尺寸的 JPEG base64 字符串。
     static func compress(image: UIImage) throws -> String {
         let targetSize = CGSize(width: pixelWidth, height: pixelHeight)
-        let targetRatio = pixelWidth / pixelHeight  // 0.9
+        // 用 CGFloat 运算，避免 Int 相除后与 CGFloat 比较类型不匹配
+        let targetRatio = CGFloat(pixelWidth) / CGFloat(pixelHeight)  // 0.9
         let sourceRatio = image.size.width / image.size.height
 
         // cover：按目标比例裁中间一块
         var sourceRect = CGRect(origin: .zero, size: image.size)
         if sourceRatio > targetRatio {
-            let newWidth = image.size.height * CGFloat(targetRatio)
+            let newWidth = image.size.height * targetRatio
             sourceRect = CGRect(
                 x: (image.size.width - newWidth) / 2, y: 0,
                 width: newWidth, height: image.size.height
             )
         } else {
-            let newHeight = image.size.width / CGFloat(targetRatio)
+            let newHeight = image.size.width / targetRatio
             sourceRect = CGRect(
                 x: 0, y: (image.size.height - newHeight) / 2,
                 width: image.size.width, height: newHeight
@@ -180,12 +182,19 @@ enum ZipReader {
         let capacity = expectedSize.map { max($0, 1) } ?? max(data.count * 8, 1 << 20)
         var output = [UInt8](repeating: 0, count: capacity)
         var written = 0
+        // COMPRESSION_DEFLATE 在 Swift 里没有导入（C 的 #define 'dlte'），用其原始值。
+        let deflateAlgorithm = UInt32(0x646C7465) // 'dlte'
 
         let status = output.withUnsafeMutableBytes { outBuf -> compression_status in
-            var stream = compression_stream()
-            stream.dest_ptr = outBuf.baseAddress?.assumingMemoryBound(to: UInt8.self)
-            stream.dest_size = capacity
-            guard compression_stream_init(&stream, COMPRESSION_STREAM_DECODE, COMPRESSION_DEFLATE)
+            // Swift 里 compression_stream 是带成员初始化器的结构体。
+            var stream = compression_stream(
+                dst_ptr: outBuf.baseAddress?.assumingMemoryBound(to: UInt8.self),
+                dst_size: capacity,
+                src_ptr: nil,
+                src_size: 0,
+                state: nil
+            )
+            guard compression_stream_init(&stream, COMPRESSION_STREAM_DECODE, deflateAlgorithm)
                     != COMPRESSION_STATUS_ERROR else { return COMPRESSION_STATUS_ERROR }
             defer { compression_stream_destroy(&stream) }
 
@@ -195,7 +204,7 @@ enum ZipReader {
                 // 一次性喂入全部输入、输出缓冲足够大时，一次 process 即可完成。
                 let s = compression_stream_process(&stream, 0)
                 if s == COMPRESSION_STATUS_OK || s == COMPRESSION_STATUS_END {
-                    written = capacity - stream.dest_size
+                    written = capacity - stream.dst_size
                 }
                 return s
             }

@@ -32,7 +32,7 @@ struct ImportResumeView: View {
             .navigationTitle("导入简历")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) {
+                ToolbarItemGroup(placement: .cancellationAction) {
                     Button("取消") { dismiss() }
                 }
             }

@@ -18,6 +18,12 @@ struct VersionsView: View {
     @State private var deleteTarget: VersionSummary?
     @State private var toastMessage: String?
 
+    init(resumeId: String, title: String, path: Binding<NavigationPath>) {
+        self.resumeId = resumeId
+        self.title = title
+        self._path = path
+    }
+
     var body: some View {
         Group {
             if state == .busy || state == .idle {

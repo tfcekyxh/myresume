@@ -46,8 +46,11 @@ struct EditResumeView: View {
         .sheet(isPresented: $showArchive) {
             ArchiveDialog(resumeId: resumeId, draft: draft)
         }
-        .sheet(item: $shareURL) { url in
-            ShareSheet(items: [url])
+        .sheet(isPresented: Binding(
+            get: { shareURL != nil },
+            set: { if !$0 { shareURL = nil } }
+        )) {
+            if let shareURL { ShareSheet(items: [shareURL]) }
         }
     }
 

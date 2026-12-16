@@ -1,0 +1,9 @@
+=== Swift 静态验证日志 (run 49783329643) ===
+
+--- typecheck.log ---
+State/AppState.swift:2:8: error: no such module 'SwiftUI'
+ 1 | import Foundation
+ 2 | import SwiftUI
+   |        `- error: no such module 'SwiftUI'
+ 3 | 
+ 4 | /// 全局登录态。对应 Web 的 useCurrentUser / useLogin / useRegister / useLogout。

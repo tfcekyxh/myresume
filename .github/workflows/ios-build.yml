@@ -106,12 +106,12 @@ jobs:
           chmod +x ios/scripts/build-ios-ipa.sh
           export BUNDLE_IDENTIFIER="com.myresume.app"
           set +e
-          bash ios/scripts/build-ios-ipa.sh "$GITHUB_WORKSPACE/ios/build/output" 2>&1 | tee ios/build/ipa-build.log
+          bash ios/scripts/build-ios-ipa.sh "$GITHUB_WORKSPACE/ios/build/output" 2>&1 | tee "$GITHUB_WORKSPACE/ipa-build.log"
           rc=${PIPESTATUS[0]}
           echo "build exit: $rc"
           echo "## IPA build log (tail)" >> "$GITHUB_STEP_SUMMARY"
           echo '```' >> "$GITHUB_STEP_SUMMARY"
-          tail -n 120 ios/build/ipa-build.log >> "$GITHUB_STEP_SUMMARY" || true
+          tail -n 120 "$GITHUB_WORKSPACE/ipa-build.log" >> "$GITHUB_STEP_SUMMARY" || true
           echo '```' >> "$GITHUB_STEP_SUMMARY"
           exit $rc
 
@@ -121,7 +121,7 @@ jobs:
           set -euo pipefail
           git config user.email "ci@users.noreply.github.com"
           git config user.name "CI"
-          cp ios/build/ipa-build.log /tmp/ipa-build.log 2>/dev/null || echo "no log" > /tmp/ipa-build.log
+          cp "$GITHUB_WORKSPACE/ipa-build.log" /tmp/ipa-build.log 2>/dev/null || echo "no log" > /tmp/ipa-build.log
           git checkout --orphan ci-ios-build-log
           git rm -rf . >/dev/null 2>&1 || true
           cp /tmp/ipa-build.log ipa-build.log

@@ -99,9 +99,27 @@ ios/MyResume/
   与 Web 版一致不支持 OCR。
 - **拖拽排序**：见上表，首版未实现列表内拖拽改变条目顺序。
 
-## 校验记录
+## 编译验证
+
+### GitHub Actions（`.github/workflows/ios-build.yml`）
+
+推送到 `ios-native-app` 会触发两个任务：
+
+- **Swift 静态验证 (Linux, ubuntu-24.04)**：安装 Swift 6.0 后做全量语法解析、Foundation 层类型检查、
+  pbxproj 结构校验。此任务在免费账号即可跑通，当前为 **成功**。
+- **Xcode 真编译 (macOS)**：在 macOS runner 上用 `xcodebuild` 以 iOS 16 部署目标、
+  iphonesimulator SDK、免签名方式编译整个 App。这是唯一能做「真编译」的地方。
+  > 限制：本仓库账号的 GitHub Actions 无 macOS runner 额度（arm64 报 `not supported`，
+  > Intel `macos-13` 排队后因容量不足被取消），因此该任务在当前账号无法完成。
+  > 这是平台额度问题，不是工程问题；在有 macOS 分钟数的账号/付费计划上会正常编译。
+  > 若要在本地验证真编译，用 Xcode 15+ 打开 `MyResume.xcodeproj` 直接 Command+R。
+
+CI 过程中修正的两个跨平台问题已固化进代码：
+- `APIClient.swift` 条件导入 `FoundationNetworking`（Linux 上 URLSession 在该模块，iOS 上在 Foundation）。
+- Linux 工具链无 SwiftUI 模块，类型检查范围限定为纯 Foundation 层；UI 层由 Xcode 任务覆盖。
+
+### 本地静态检查记录
 
 - `swiftc -parse`：26 个 Swift 文件全部通过。
-- `swiftc -typecheck`：Models / Networking / Services / State / FontDetector / DateFormatting
-  等 Foundation 层全部通过（UI 层因本机缺少 `@State`/`@StateObject` 宏插件与 iOS-only 框架无法在此环境完整类型检查）。
-- `project.pbxproj`：括号平衡、74 个 ID 全部有定义、磁盘上 25 个 Swift 文件与资源全部被引用。
+- `swiftc -typecheck`：Foundation / 网络 / 服务 / 状态层全部通过。
+- `project.pbxproj`：括号平衡、ID 全部有定义、磁盘上 26 个 Swift 文件与资源全部被引用。

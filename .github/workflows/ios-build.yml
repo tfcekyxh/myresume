@@ -1,11 +1,12 @@
-name: iOS Build (Xcode + Swift 静态验证)
+name: iOS Build (Xcode + Swift 验证)
 
-# 目标：在 GitHub 上验证 iOS 工程。
-# - verify 任务：ubuntu + Swift 工具链，对所有源码做真实 swiftc 语法解析，
-#   并对不依赖 Apple 私有框架（UIKit/SwiftUI/PDFKit）的 Foundation 层做完整类型检查。
-#   这个任务在免费账号上也能立即运行。
-# - xcodebuild 任务：macOS runner 上用真正的 Xcode 编译整个 App（需账号有 macOS runner 额度）。
-#   本机无 Xcode，这是唯一能做「真编译」的地方；若账号无 macOS 容量会排队/取消，日志会注明。
+# 在 GitHub 上验证 iOS 工程：
+# - verify：ubuntu + Swift 工具链，对所有源码做 swiftc 语法解析，
+#   对纯 Foundation 层（模型/网络/服务/工具）做完整类型检查，并校验 pbxproj 结构。
+#   免费账号即可运行。
+# - xcode：macOS runner 上用真正的 Xcode 编译整个 App（部署目标 iOS 16，免签名）。
+#   需要账号具备 macOS runner 额度；若无容量会排队后取消，属平台限制而非代码问题。
+#   两者日志作为 workflow artifact 上传，不写回分支，保持仓库干净。
 
 on:
   push:
@@ -17,7 +18,7 @@ concurrency:
   cancel-in-progress: true
 
 permissions:
-  contents: write
+  contents: read
 
 jobs:
   verify:
@@ -44,9 +45,7 @@ jobs:
           fail=0
           while IFS= read -r f; do
             if ! swiftc -parse "$f" >/tmp/parse.out 2>&1; then
-              echo "PARSE FAIL: $f"
-              cat /tmp/parse.out
-              fail=1
+              echo "PARSE FAIL: $f"; cat /tmp/parse.out; fail=1
             fi
           done < <(find . -name '*.swift' | sort)
           if [ "$fail" -ne 0 ]; then echo "存在语法错误"; exit 1; fi
@@ -57,15 +56,13 @@ jobs:
         run: |
           set -o pipefail
           cd ios/MyResume/MyResume
-          # 注意：State/*.swift 依赖 SwiftUI 的 ObservableObject/@Published，
-          # 而 SwiftUI 是 Apple 私有框架，Linux Swift 工具链没有该模块，无法在此类型检查。
-          # 这部分由 macOS/xcode 任务或本地 Xcode 覆盖。这里检查纯 Foundation 层。
+          # State/*.swift 依赖 SwiftUI 的 ObservableObject/@Published，
+          # SwiftUI 为 Apple 私有框架，Linux 工具链无此模块，故仅检查纯 Foundation 层。
           swiftc -typecheck \
             Models/ResumeModels.swift Models/APIModels.swift \
             Utils/DateFormatting.swift Utils/FontDetector.swift Utils/CommonTypes.swift \
             Networking/AppConfig.swift Networking/APIClient.swift \
-            Services/APIServices.swift \
-            2>&1 | tee ../../typecheck.log
+            Services/APIServices.swift
           echo "Foundation / 网络 / 服务层类型检查通过"
 
       - name: 工程结构校验
@@ -90,24 +87,6 @@ jobs:
           print(f'pbxproj 结构 OK，{len(disk)} 个 Swift 文件全部被引用')
           PY
 
-      - name: 回写类型检查日志
-        if: always()
-        shell: bash
-        run: |
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          {
-            echo "=== Swift 静态验证日志 (run ${{ github.run_id }}) ==="
-            echo ""
-            echo "--- typecheck.log ---"
-            cat ios/typecheck.log 2>/dev/null || echo "无 typecheck 日志"
-          } > ios/VERIFY-LOG.txt
-          git add ios/VERIFY-LOG.txt
-          if ! git diff --cached --quiet; then
-            git commit -m "chore: 回写 Swift 静态验证日志 [skip ci]"
-            git push origin HEAD:ios-native-app || true
-          fi
-
   xcode:
     name: Xcode 真编译 (macOS)
     runs-on: macos-13
@@ -122,33 +101,16 @@ jobs:
         shell: bash
         working-directory: ios/MyResume
         run: |
-          set +e
+          set -o pipefail
           xcodebuild -project MyResume.xcodeproj -target MyResume \
             -configuration Debug -sdk iphonesimulator \
             -destination 'generic/platform=iOS Simulator' \
             IPHONEOS_DEPLOYMENT_TARGET=16.0 CODE_SIGNING_ALLOWED=NO \
-            build > ../build-raw.log 2>&1
-          echo "xcodebuild exit=$?"
-          tail -n 80 ../build-raw.log
-      - name: 汇总日志
+            build 2>&1 | tee ../build-raw.log
+      - name: 上传编译日志
         if: always()
-        shell: bash
-        working-directory: ios
-        run: |
-          {
-            echo "=== Xcode 编译日志 (run ${{ github.run_id }}) ==="
-            echo "结论见 workflow 页面；下方为 xcodebuild 输出："
-            echo ""
-            cat build-raw.log 2>/dev/null || echo "未产生日志（多半是 macOS runner 未分配到）"
-          } > BUILD-LOG.txt
-      - name: 回写日志
-        if: always()
-        shell: bash
-        run: |
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add ios/BUILD-LOG.txt
-          if ! git diff --cached --quiet; then
-            git commit -m "chore: 回写 iOS 编译日志 [skip ci]"
-            git push origin HEAD:ios-native-app || true
-          fi
+        uses: actions/upload-artifact@v4
+        with:
+          name: xcode-build-log
+          path: ios/build-raw.log
+          if-no-files-found: ignore

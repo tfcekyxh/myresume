@@ -10,6 +10,9 @@ DerivedData/
 # SwiftPM / 缓存
 .build/
 
-# GitHub Actions 编译验证中间产物（BUILD-LOG.txt 例外：要回写供读取，故不忽略）
+# GitHub Actions 编译验证中间产物 / 诊断日志
 build-raw.log
 build-exit.txt
+typecheck.log
+VERIFY-LOG.txt
+BUILD-LOG.txt

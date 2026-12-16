@@ -92,6 +92,7 @@
 				000000000000000000000016 /* MyResumeApp.swift */,
 				00000000000000000000004A /* Assets.xcassets */,
 			);
+			path = MyResume;
 			sourceTree = "<group>";
 		};
 		00000000000000000000000F /* Models */ = {

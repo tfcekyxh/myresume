@@ -160,6 +160,9 @@ add("\t\t\tchildren = (")
 for c in children:
     add(f"\t\t\t\t{c},")
 add("\t\t\t);")
+# 源码实际位于 ios/MyResume/MyResume/ 子目录；主 group 需指向它，
+# 否则 Xcode 会在工程目录 ios/MyResume/ 下找 swift 文件而全部找不到。
+add("\t\t\tpath = MyResume;")
 add("\t\t\tsourceTree = \"<group>\";")
 add("\t\t};")
 

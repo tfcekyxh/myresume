@@ -1,4 +1,10 @@
 import Foundation
+// iOS/macOS 上 URLSession 等类型在 Foundation 里；Linux 上被移到了 FoundationNetworking。
+// 条件导入让核心网络层也能在 Linux Swift 工具链下做类型检查（CI 的 verify 任务），
+// 在 iOS 上 canImport 为 false，不产生任何影响。
+#if canImport(FoundationNetworking)
+import FoundationNetworking
+#endif
 
 /// 与 Web 端 ApiError 对应的错误类型。
 struct APIError: Error, LocalizedError {

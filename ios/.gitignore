@@ -16,3 +16,8 @@ build-exit.txt
 typecheck.log
 VERIFY-LOG.txt
 BUILD-LOG.txt
+
+# 编译产物 ipa / 共享 scheme 之外的导出物
+MyResume.ipa
+*.ipa
+build/

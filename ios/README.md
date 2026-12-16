@@ -103,16 +103,23 @@ ios/MyResume/
 
 ### GitHub Actions（`.github/workflows/ios-build.yml`）
 
-推送到 `ios-native-app` 会触发两个任务：
+推送到 `ios-native-app` 会触发两个任务，产物都在该次运行的 Artifacts 区下载：
 
-- **Swift 静态验证 (Linux, ubuntu-24.04)**：安装 Swift 6.0 后做全量语法解析、Foundation 层类型检查、
-  pbxproj 结构校验。此任务在免费账号即可跑通，当前为 **成功**。
-- **Xcode 真编译 (macOS)**：在 macOS runner 上用 `xcodebuild` 以 iOS 16 部署目标、
-  iphonesimulator SDK、免签名方式编译整个 App。这是唯一能做「真编译」的地方。
+- **Swift 静态验证 + 工程包 (Linux, ubuntu-24.04)**：安装 Swift 6.0 后做全量语法解析、
+  Foundation 层类型检查、pbxproj 结构校验（免费账号即可跑通，当前为 **成功**）。
+  产物 `MyResume-iOS-工程包`：完整 Xcode 工程源码 zip，任何账号都能拿到。
+- **Xcode 编译导出 .ipa (macOS)**：在 macOS runner 上用 `xcodebuild` 以 iOS 16 部署目标、
+  iphoneos SDK 编译，再按标准结构（`Payload/MyResume.app`）打成 **.ipa**。
+  产物 `MyResume-ipa` 与编译日志 `xcode-build-log`。
+  - 工程已补共享 scheme `MyResume.xcscheme`（archive/build 需要 scheme，原先只有 target）。
+  - 用 `CODE_SIGNING_ALLOWED=NO` 免签名编译。这样产出的 ipa **未签名**，无法直接安装到未越狱真机；
+    要真机可安装，需在有 Apple 开发者账号的环境里改成 ad-hoc / development 签名后重新 exportArchive。
+    workflow 里已备好 `ExportOptions.plist`（ad-hoc），有付费团队时把编译步骤换成
+    `xcodebuild archive` + `xcodebuild -exportArchive` 即可产出签名 ipa。
   > 限制：本仓库账号的 GitHub Actions 无 macOS runner 额度（arm64 报 `not supported`，
-  > Intel `macos-13` 排队后因容量不足被取消），因此该任务在当前账号无法完成。
-  > 这是平台额度问题，不是工程问题；在有 macOS 分钟数的账号/付费计划上会正常编译。
-  > 若要在本地验证真编译，用 Xcode 15+ 打开 `MyResume.xcodeproj` 直接 Command+R。
+  > Intel `macos-13` 排队后因容量不足被取消），因此该任务在当前账号无法完成、不会产出 ipa。
+  > 这是平台额度问题，不是工程问题；在有 macOS 分钟数的账号/付费计划上会正常产出 ipa。
+  > 本地要出 ipa：用 Xcode 15+ 打开工程，Archive 后按 ad-hoc/development 导出。
 
 CI 过程中修正的两个跨平台问题已固化进代码：
 - `APIClient.swift` 条件导入 `FoundationNetworking`（Linux 上 URLSession 在该模块，iOS 上在 Foundation）。

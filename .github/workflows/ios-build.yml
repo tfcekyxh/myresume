@@ -1,12 +1,10 @@
 name: iOS Build (Xcode + Swift 验证)
 
-# 在 GitHub 上验证 iOS 工程：
-# - verify：ubuntu + Swift 工具链，对所有源码做 swiftc 语法解析，
-#   对纯 Foundation 层（模型/网络/服务/工具）做完整类型检查，并校验 pbxproj 结构。
-#   免费账号即可运行。
-# - xcode：macOS runner 上用真正的 Xcode 编译整个 App（部署目标 iOS 16，免签名）。
-#   需要账号具备 macOS runner 额度；若无容量会排队后取消，属平台限制而非代码问题。
-#   两者日志作为 workflow artifact 上传，不写回分支，保持仓库干净。
+# 在 GitHub 上验证 iOS 工程并输出可下载产物（artifact）：
+# - verify (Linux)：全量语法解析 + Foundation 层类型检查 + pbxproj 校验，
+#   并把「完整 iOS 工程包」打包为 artifact，任何账号都能拿到。
+# - xcode (macOS)：用真正的 Xcode 以 iOS 16 部署目标编译，产出 .app 与日志 artifact。
+#   需要账号有 macOS runner 额度；本机无 Xcode，这是唯一能真编译并出 .app 的地方。
 
 on:
   push:
@@ -15,14 +13,14 @@ on:
 
 concurrency:
   group: ios-build-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: false
 
 permissions:
   contents: read
 
 jobs:
   verify:
-    name: Swift 静态验证 (Linux)
+    name: Swift 静态验证 + 工程包 (Linux)
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
@@ -33,9 +31,6 @@ jobs:
         uses: swift-actions/setup-swift@v2
         with:
           swift-version: "6.0"
-
-      - name: 版本
-        run: swift --version
 
       - name: 全量语法解析 (swiftc -parse)
         shell: bash
@@ -48,7 +43,7 @@ jobs:
               echo "PARSE FAIL: $f"; cat /tmp/parse.out; fail=1
             fi
           done < <(find . -name '*.swift' | sort)
-          if [ "$fail" -ne 0 ]; then echo "存在语法错误"; exit 1; fi
+          if [ "$fail" -ne 0 ]; then exit 1; fi
           echo "全部 $(find . -name '*.swift' | wc -l) 个 Swift 文件语法解析通过"
 
       - name: Foundation 层类型检查 (swiftc -typecheck)
@@ -56,8 +51,7 @@ jobs:
         run: |
           set -o pipefail
           cd ios/MyResume/MyResume
-          # State/*.swift 依赖 SwiftUI 的 ObservableObject/@Published，
-          # SwiftUI 为 Apple 私有框架，Linux 工具链无此模块，故仅检查纯 Foundation 层。
+          # State/*.swift 依赖 SwiftUI 的 ObservableObject/@Published，Linux 无该模块。
           swiftc -typecheck \
             Models/ResumeModels.swift Models/APIModels.swift \
             Utils/DateFormatting.swift Utils/FontDetector.swift Utils/CommonTypes.swift \
@@ -75,38 +69,72 @@ jobs:
           p = Path('MyResume/MyResume.xcodeproj/project.pbxproj').read_text()
           nc = re.sub(r'/\*.*?\*/','',p,flags=re.S)
           nc = re.sub(r'"(?:\\.|[^"\\])*"','""',nc)
-          bal = nc.count('{') - nc.count('}')
-          assert bal == 0, f'pbxproj 括号不平衡: {bal}'
+          assert nc.count('{') - nc.count('}') == 0, 'pbxproj 括号不平衡'
           defs = set(re.findall(r'^\s*([0-9A-F]{24})\s*(?:/\*.*?\*/)?\s*=\s*\{',p,re.M))
           allids = set(re.findall(r'\b([0-9A-F]{24})\b',p))
-          assert not (allids - defs), f'未定义 ID: {allids-defs}'
-          src = Path('MyResume/MyResume')
-          disk = sorted(x.name for x in src.rglob('*.swift'))
-          missing = [f for f in disk if f not in p]
-          assert not missing, f'未被工程引用: {missing}'
+          assert not (allids - defs), 'pbxproj 存在未定义 ID'
+          disk = sorted(x.name for x in Path('MyResume/MyResume').rglob('*.swift'))
+          assert all(f in p for f in disk), '有 Swift 文件未被工程引用'
           print(f'pbxproj 结构 OK，{len(disk)} 个 Swift 文件全部被引用')
           PY
 
+      - name: 打包完整 iOS 工程
+        shell: bash
+        run: |
+          cd ios
+          zip -qr MyResume-ios-source.zip MyResume generate_pbxproj.py README.md .gitignore
+          ls -lh MyResume-ios-source.zip
+
+      - name: 上传工程包产物
+        uses: actions/upload-artifact@v4
+        with:
+          name: MyResume-iOS-工程包
+          path: ios/MyResume-ios-source.zip
+          if-no-files-found: error
+
   xcode:
-    name: Xcode 真编译 (macOS)
+    name: Xcode 编译导出 .ipa
     runs-on: macos-13
     continue-on-error: true
     steps:
       - uses: actions/checkout@v4
         with:
           ref: ios-native-app
+
       - name: Xcode 版本
         run: xcodebuild -version
-      - name: 编译 (iphonesimulator, 免签名)
+
+      - name: 编译 (iphoneos, 免签名) 并打包 .ipa
         shell: bash
         working-directory: ios/MyResume
         run: |
           set -o pipefail
-          xcodebuild -project MyResume.xcodeproj -target MyResume \
-            -configuration Debug -sdk iphonesimulator \
-            -destination 'generic/platform=iOS Simulator' \
-            IPHONEOS_DEPLOYMENT_TARGET=16.0 CODE_SIGNING_ALLOWED=NO \
+          # 用真机 SDK 编译；无开发者团队时用 CODE_SIGNING_ALLOWED=NO 绕过签名。
+          xcodebuild -project MyResume.xcodeproj -scheme MyResume \
+            -configuration Release -sdk iphoneos \
+            -destination 'generic/platform=iOS' \
+            -derivedDataPath build/DerivedData \
+            CODE_SIGNING_ALLOWED=NO \
+            IPHONEOS_DEPLOYMENT_TARGET=16.0 \
             build 2>&1 | tee ../build-raw.log
+          APP="build/DerivedData/Build/Products/Release-iphoneos/MyResume.app"
+          test -d "$APP" || { echo "未找到 .app 产物"; exit 1; }
+          # 标准 ipa 结构：Payload/MyResume.app 打成 zip。
+          cd build/DerivedData/Build/Products/Release-iphoneos
+          rm -rf Payload && mkdir Payload
+          cp -R MyResume.app Payload/
+          zip -qr MyResume.ipa Payload
+          cp MyResume.ipa ../../../../../../MyResume.ipa
+          echo "已打包 ipa:" && ls -lh ../../../../../../MyResume.ipa
+
+      - name: 上传 .ipa 产物
+        if: success()
+        uses: actions/upload-artifact@v4
+        with:
+          name: MyResume-ipa
+          path: ios/MyResume.ipa
+          if-no-files-found: error
+
       - name: 上传编译日志
         if: always()
         uses: actions/upload-artifact@v4

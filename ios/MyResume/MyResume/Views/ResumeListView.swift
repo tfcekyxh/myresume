@@ -4,6 +4,8 @@ import SwiftUI
 /// 新建 / 重命名 / 删除 / 登出 / 管理员入口；登录后默认跳回最近编辑的那份。
 struct ResumeListView: View {
     @Binding var path: NavigationPath
+    /// 只在 App 首次冷启动时自动进入最近编辑的简历；备份页 dismiss 回来时不要再跳。
+    @Binding var didInitialJump: Bool
 
     @State private var resumes: [ResumeListItem] = []
     @State private var state: AsyncState = .idle
@@ -87,7 +89,18 @@ struct ResumeListView: View {
             }
         }
         .refreshable { await load() }
-        .task { await load(); await jumpToLastResume() }
+        .onReceive(NotificationCenter.default.publisher(for: .resumeDataDidChange)) { _ in
+            // 导入备份 / 清空数据后整库变了，必须刷新列表（.task 不会因页内 present 而重跑）
+            Task { await load() }
+        }
+        .task {
+            await load()
+            // 关键：只跳一次。sheet 关闭/备份页返回都会让 .task 重跑，
+            // 若不加这个守卫，点「数据备份」会被跳转覆盖成简历编辑页。
+            guard !didInitialJump else { return }
+            didInitialJump = true
+            await jumpToLastResume()
+        }
         .sheet(isPresented: $showCreate) {
             TitleDialog(title: "新建简历", description: "给它起个名字，比如「前端工程师简历」。", initialValue: "") { value in
                 let created = try await ResumeService.create(title: value)

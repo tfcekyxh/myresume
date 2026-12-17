@@ -165,11 +165,14 @@ final class LocalDatabase {
     }
 
     private func resumeRecord(_ stmt: OpaquePointer?) -> ResumeRecord {
-        ResumeRecord(
-            id: column(stmt, 0) ?? "",
+        let resumeId = column(stmt, 0) ?? ""
+        return ResumeRecord(
+            id: resumeId,
             title: column(stmt, 1) ?? "",
             data: decodeData(column(stmt, 2)),
-            photoId: column(stmt, 3).map { "photo-" + $0 },
+            // photoId 必须由简历 id 派生；用 base64 内容拼会得到超长且每次都变的值。
+            // column 3 仅用来判断"有没有照片"，真正的 id 用简历 id。
+            photoId: column(stmt, 3).map { _ in "photo-" + resumeId },
             updatedAt: column(stmt, 4) ?? "",
             lastArchivedAt: column(stmt, 5)
         )
@@ -379,23 +382,38 @@ final class LocalDatabase {
 
     func importSnapshot(_ snapshot: BackupSnapshot) -> SnapshotSummary {
         lock.lock(); defer { lock.unlock() }
+        // 事务包裹：先删后插若中途失败，必须整批回滚，否则原数据被清空、新数据只导入一半。
+        exec("BEGIN TRANSACTION;")
+        var ok = true
         exec("DELETE FROM resumes; DELETE FROM resume_versions;")
+
         var photoCount = 0
         for r in snapshot.resumes {
-            guard let stmt = prepare("INSERT INTO resumes (id, title, data_json, photo_base64, created_at, updated_at, last_archived_at) VALUES (?, ?, ?, ?, ?, ?, ?)") else { continue }
+            guard let stmt = prepare("INSERT INTO resumes (id, title, data_json, photo_base64, created_at, updated_at, last_archived_at) VALUES (?, ?, ?, ?, ?, ?, ?)") else { ok = false; break }
             bind(stmt, 1, r.id); bind(stmt, 2, r.title); bind(stmt, 3, r.dataJson)
             bind(stmt, 4, r.photoBase64); bind(stmt, 5, r.createdAt); bind(stmt, 6, r.updatedAt)
             bind(stmt, 7, r.lastArchivedAt)
-            sqlite3_step(stmt); sqlite3_finalize(stmt)
+            let rc = sqlite3_step(stmt)
+            sqlite3_finalize(stmt)
+            if rc != SQLITE_DONE { ok = false; break }
             if r.photoBase64 != nil { photoCount += 1 }
         }
         var versionPhoto = 0
-        for v in snapshot.versions {
-            guard let stmt = prepare("INSERT INTO resume_versions (id, resume_id, note, created_at, snapshot_json, photo_base64) VALUES (?, ?, ?, ?, ?, ?)") else { continue }
-            bind(stmt, 1, v.id); bind(stmt, 2, v.resumeId); bind(stmt, 3, v.note)
-            bind(stmt, 4, v.createdAt); bind(stmt, 5, v.snapshotJson); bind(stmt, 6, v.photoBase64)
-            sqlite3_step(stmt); sqlite3_finalize(stmt)
-            if v.photoBase64 != nil { versionPhoto += 1 }
+        if ok {
+            for v in snapshot.versions {
+                guard let stmt = prepare("INSERT INTO resume_versions (id, resume_id, note, created_at, snapshot_json, photo_base64) VALUES (?, ?, ?, ?, ?, ?)") else { ok = false; break }
+                bind(stmt, 1, v.id); bind(stmt, 2, v.resumeId); bind(stmt, 3, v.note)
+                bind(stmt, 4, v.createdAt); bind(stmt, 5, v.snapshotJson); bind(stmt, 6, v.photoBase64)
+                let rc = sqlite3_step(stmt)
+                sqlite3_finalize(stmt)
+                if rc != SQLITE_DONE { ok = false; break }
+                if v.photoBase64 != nil { versionPhoto += 1 }
+            }
+        }
+        exec(ok ? "COMMIT;" : "ROLLBACK;")
+        guard ok else {
+            // 返回 0 让上层能识别失败（正常导入至少有库结构）
+            return SnapshotSummary(users: 0, resumes: 0, photos: 0, versions: 0)
         }
         return SnapshotSummary(users: 1, resumes: snapshot.resumes.count,
                                photos: photoCount + versionPhoto, versions: snapshot.versions.count)

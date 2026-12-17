@@ -181,11 +181,17 @@ enum BackupService {
 
     static func `import`(fileData: Data) async throws -> SnapshotSummary {
         let snapshot = try decodeSnapshot(fileData)
-        return LocalDatabase.shared.importSnapshot(snapshot)
+        let summary = LocalDatabase.shared.importSnapshot(snapshot)
+        guard summary.users > 0 else {
+            throw LocalError.saveFailed("导入失败，原数据已保留。请检查备份文件是否完整后重试。")
+        }
+        NotificationCenter.default.post(name: .resumeDataDidChange, object: nil)
+        return summary
     }
 
     static func clearAll() async throws {
         try LocalDatabase.shared.resetAll()
+        NotificationCenter.default.post(name: .resumeDataDidChange, object: nil)
     }
 
     private static func decodeSnapshot(_ data: Data) throws -> BackupSnapshot {

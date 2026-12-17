@@ -26,3 +26,8 @@ func errorMessage(_ error: Error) -> String {
     if let api = error as? APIError { return api.message }
     return error.localizedDescription
 }
+
+/// 整库数据发生变化（导入备份 / 清空数据）后发出，通知列表页重新加载。
+extension Notification.Name {
+    static let resumeDataDidChange = Notification.Name("resumeDataDidChange")
+}

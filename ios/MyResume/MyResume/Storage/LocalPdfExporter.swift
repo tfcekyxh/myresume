@@ -2,29 +2,32 @@ import Foundation
 import CoreGraphics
 import CoreText
 
-/// 本地 PDF 导出：逐函数复刻 server/src/pdf.ts 的版式，字体用 App 内嵌的 NotoSansSC。
-/// 排版数值来自 shared/src/style-constants.ts（A4、1.5cm 边距、正文 10pt、
-/// 章节标题 14pt 白字黑底+灰线、条目标题 12pt 加粗+时间右对齐、要点 10pt 悬挂缩进、页脚 9pt）。
+/// 本地 PDF 导出：现代简约版式（用户在 3 套样例中选定），字体用 App 内嵌的 NotoSansSC。
+/// 风格：深蓝主题色、章节标题为彩色粗体 + 紧贴文字下沿的横线（无黑底）、
+/// 条目标题加粗 + 时间右对齐、要点编号用主题色、页脚细分隔线。A4 / 1.6cm 边距。
 enum LocalPdfExporter {
     private static let ptPerCm = 72.0 / 2.54
     private static func pt(_ cm: Double) -> CGFloat { CGFloat(cm * ptPerCm) }
 
     private static let pageW = pt(21)
     private static let pageH = pt(29.7)
-    private static let margin = pt(1.5)
+    private static let margin = pt(1.6)
     private static let contentW = pageW - margin * 2
     private static let contentBottom = pageH - pt(1.5)
 
-    private static let bodySize: CGFloat = 10
+    private static let nameSize: CGFloat = 24
+    private static let bodySize: CGFloat = 10.5
     private static let sectionSize: CGFloat = 14
-    private static let itemSize: CGFloat = 12
+    private static let itemSize: CGFloat = 11
     private static let footerSize: CGFloat = 9
-    private static let lineSpacing: CGFloat = 1.1
+    private static let lineSpacing: CGFloat = 1.35
 
-    private static let black = CGColor(red: 0, green: 0, blue: 0, alpha: 1)
-    private static let white = CGColor(red: 1, green: 1, blue: 1, alpha: 1)
-    private static let gray = CGColor(red: 0.498, green: 0.498, blue: 0.498, alpha: 1)
-    private static let borderGray = CGColor(red: 0.851, green: 0.851, blue: 0.851, alpha: 1)
+    // 主题色：深蓝 #2A5C9E；正文近黑、时间灰
+    private static let accent = CGColor(red: 0.165, green: 0.361, blue: 0.620, alpha: 1)
+    private static let title = CGColor(red: 0.17, green: 0.24, blue: 0.32, alpha: 1)
+    private static let black = CGColor(red: 0.12, green: 0.12, blue: 0.12, alpha: 1)
+    private static let gray = CGColor(red: 0.45, green: 0.45, blue: 0.45, alpha: 1)
+    private static let faint = CGColor(red: 0.85, green: 0.85, blue: 0.85, alpha: 1)
 
     // MARK: - 绘制上下文
 
@@ -123,13 +126,14 @@ enum LocalPdfExporter {
         ctx.beginPage(mediaBox: &box)
         let canvas = Canvas(ctx)
 
+        let nameFont = EmbeddedFont.font(size: nameSize, bold: true)
         let bodyFont = EmbeddedFont.font(size: bodySize)
         let bodyBold = EmbeddedFont.font(size: bodySize, bold: true)
         let itemFont = EmbeddedFont.font(size: itemSize, bold: true)
         let sectionFont = EmbeddedFont.font(size: sectionSize, bold: true)
         let footerFont = EmbeddedFont.font(size: footerSize)
 
-        drawHeader(data, canvas: canvas, bodyFont: bodyFont, sectionFont: sectionFont)
+        drawHeader(data, canvas: canvas, bodyFont: bodyFont, nameFont: nameFont)
 
         if !data.education.isEmpty {
             section("教育经历", canvas: canvas, font: sectionFont, bodyFont: bodyFont)
@@ -183,8 +187,15 @@ enum LocalPdfExporter {
         }
 
         if !data.footer.trimmingCharacters(in: .whitespaces).isEmpty {
+            canvas.y += 8
+            // 页脚上方细分隔线
+            canvas.context.setStrokeColor(faint)
+            canvas.context.setLineWidth(0.5)
+            canvas.context.move(to: CGPoint(x: margin, y: canvas.cgY(canvas.y)))
+            canvas.context.addLine(to: CGPoint(x: margin + contentW, y: canvas.cgY(canvas.y)))
+            canvas.context.strokePath()
             canvas.y += 4
-            _ = canvas.wrapped(data.footer, x: margin, width: contentW, font: footerFont, color: black)
+            _ = canvas.wrapped(data.footer, x: margin, width: contentW, font: footerFont, color: gray)
         }
 
         ctx.endPage()
@@ -195,44 +206,51 @@ enum LocalPdfExporter {
     // MARK: - 模块绘制
 
     private static func drawHeader(_ data: ResumeData, canvas: Canvas,
-                                   bodyFont: CTFont, sectionFont: CTFont) {
+                                   bodyFont: CTFont, nameFont: CTFont) {
         let basic = data.basic
-        let top = canvas.y
-        let asc = canvas.ascenderRatio(sectionFont) * sectionSize
-        canvas.text(basic.name, at: margin, baseline: top + asc, font: sectionFont, color: black)
-        canvas.y += canvas.lineHeight(sectionFont)
-
+        // 姓名：大字号、深蓝
+        canvas.text(basic.name, at: margin, baseline: canvas.y + canvas.ascenderRatio(nameFont) * nameSize,
+                    font: nameFont, color: Self.title)
+        canvas.y += canvas.lineHeight(nameFont) * 0.9
+        // 求职意向：主题色
+        if !basic.intention.trimmingCharacters(in: .whitespaces).isEmpty {
+            canvas.text(basic.intention, at: margin,
+                        baseline: canvas.y + canvas.ascenderRatio(bodyFont) * bodySize,
+                        font: bodyFont, color: accent)
+            canvas.y += canvas.lineHeight(bodyFont)
+        }
+        // 联系方式：灰色，点分隔
         let contact = [basic.gender, basic.age, basic.phone, basic.email]
             .filter { !$0.trimmingCharacters(in: .whitespaces).isEmpty }
-        let lines = [basic.intention, contact.joined(separator: " · ")]
-        for line in lines where !line.trimmingCharacters(in: .whitespaces).isEmpty {
-            let asc2 = canvas.ascenderRatio(bodyFont) * bodySize
-            canvas.text(line, at: margin, baseline: canvas.y + asc2, font: bodyFont, color: black)
+            .joined(separator: "  ·  ")
+        if !contact.isEmpty {
+            canvas.text(contact, at: margin,
+                        baseline: canvas.y + canvas.ascenderRatio(bodyFont) * bodySize,
+                        font: bodyFont, color: gray)
             canvas.y += canvas.lineHeight(bodyFont)
         }
         canvas.y += 2
     }
 
-    /// 章节标题：黑底只盖文字宽度、灰下划线、白字——复刻 pdf.ts sectionTitle。
+    /// 章节标题：彩色粗体文字 + 紧贴文字下沿的横线（用户选定的样式）。
     private static func section(_ title: String, canvas: Canvas, font: CTFont, bodyFont: CTFont) {
+        canvas.y += 10 // 模块间距
         canvas.ensure(canvas.lineHeight(font) + canvas.lineHeight(bodyFont) * 2)
         let top = canvas.y
-        let lh = canvas.lineHeight(font)
         let asc = canvas.ascenderRatio(font) * sectionSize
-        let w = canvas.width(of: title, font: font)
+        let baseline = top + asc
 
-        canvas.context.setFillColor(black)
-        canvas.context.fill(CGRect(x: margin, y: canvas.cgY(top + lh), width: w, height: lh))
-        canvas.text(title, at: margin, baseline: top + asc, font: font, color: white)
+        canvas.text(title, at: margin, baseline: baseline, font: font, color: Self.title)
 
-        let borderY = top + lh
-        canvas.context.setStrokeColor(borderGray)
-        canvas.context.setLineWidth(0.5)
-        canvas.context.move(to: CGPoint(x: margin, y: canvas.cgY(borderY)))
-        canvas.context.addLine(to: CGPoint(x: margin + contentW, y: canvas.cgY(borderY)))
+        // 横线紧贴文字下沿（基线下方 4pt）
+        let lineY = baseline + 4
+        canvas.context.setStrokeColor(accent)
+        canvas.context.setLineWidth(1.2)
+        canvas.context.move(to: CGPoint(x: margin, y: canvas.cgY(lineY)))
+        canvas.context.addLine(to: CGPoint(x: margin + contentW, y: canvas.cgY(lineY)))
         canvas.context.strokePath()
 
-        canvas.y = borderY + 0.5
+        canvas.y = lineY + 7
     }
 
     /// 条目标题行：多栏固定位置、首栏粗体、时间灰色右对齐——复刻 pdf.ts titleRow。
@@ -274,7 +292,7 @@ enum LocalPdfExporter {
             canvas.ensure(lh)
             let top = canvas.y
             let asc = canvas.ascenderRatio(font) * bodySize
-            canvas.text("\(i + 1).", at: margin, baseline: top + asc, font: font, color: black)
+            canvas.text("\(i + 1).", at: margin, baseline: top + asc, font: font, color: accent)
             _ = canvas.wrapped(point, x: margin + indent, width: contentW - indent,
                                font: font, color: black)
         }

@@ -101,21 +101,21 @@ enum LocalDocxExporter {
     // MARK: - 头部
 
     private static func headerSection(_ basic: BasicInfo, photo: Bool, font: String) -> String {
-        // 左列：姓名（14pt 加粗）+ 求职意向 + 联系方式（docxt.ts header 的顺序）
+        // 左列：姓名（深蓝 24pt）+ 求职意向（主题色）+ 联系方式（灰）
         var left = ""
         if !basic.name.isEmpty {
             left += "<w:p><w:pPr><w:spacing w:line=\"264\"/></w:pPr>" +
-                    run(basic.name, bold: true, size: halfPoints(14), font: font) + "</w:p>"
+                    run(basic.name, bold: true, size: halfPoints(24), color: "2A5C9E", font: font) + "</w:p>"
         }
         if !basic.intention.trimmingCharacters(in: .whitespaces).isEmpty {
             left += "<w:p><w:pPr><w:spacing w:line=\"264\"/></w:pPr>" +
-                    run(basic.intention, font: font) + "</w:p>"
+                    run(basic.intention, color: "2A5C9E", font: font) + "</w:p>"
         }
         let contact = [basic.gender, basic.age, basic.phone, basic.email]
             .filter { !$0.trimmingCharacters(in: .whitespaces).isEmpty }
         if !contact.isEmpty {
             left += "<w:p><w:pPr><w:spacing w:line=\"264\"/></w:pPr>" +
-                    run(contact.joined(separator: " · "), font: font) + "</w:p>"
+                    run(contact.joined(separator: "  ·  "), color: "737373", font: font) + "</w:p>"
         }
         let noBorders = "<w:tcBorders>" +
             ["top","left","bottom","right"].map { "<w:\($0) w:val=\"none\" w:color=\"auto\" w:sz=\"0\"/>" }.joined() +
@@ -202,12 +202,12 @@ enum LocalDocxExporter {
         return "<w:p>\(ppr)\(run(text, font: font))</w:p>"
     }
 
-    /// 章节标题：run 级底纹（只盖文字）+ 段落下边框，与 docx.ts 一致。
+    /// 章节标题（现代简约样式）：深蓝粗体文字 + 紧贴的主题色下边框（无黑底）。
     private static func sectionTitle(_ title: String, font: String) -> String {
-        let ppr = "<w:pPr><w:pBdr><w:bottom w:val=\"single\" w:color=\"D9D9D9\" w:sz=\"4\"/></w:pBdr>" +
-                  "<w:spacing w:line=\"264\"/></w:pPr>"
-        let r = run(title, bold: true, size: halfPoints(14), color: "FFFFFF",
-                    shading: "000000", font: font)
+        // 段后留 5pt，下边框紧挨文字；w:space=1 让线贴近文字下沿
+        let ppr = "<w:pPr><w:pBdr><w:bottom w:val=\"single\" w:color=\"2A5C9E\" w:sz=\"8\" w:space=\"1\"/></w:pBdr>" +
+                  "<w:spacing w:before=\"200\" w:after=\"80\" w:line=\"264\"/></w:pPr>"
+        let r = run(title, bold: true, size: halfPoints(14), color: "2A5C9E", font: font)
         return "<w:p>\(ppr)\(r)</w:p>"
     }
 
@@ -293,7 +293,8 @@ enum LocalDocxExporter {
         <w:abstractNum w:abstractNumId="0">
         <w:lvl w:ilvl="0"><w:start w:val="1"/><w:numFmt w:val="decimal"/>
         <w:lvlText w:val="%1."/><w:lvlJc w:val="left"/>
-        <w:pPr><w:ind w:left="198" w:hanging="198"/></w:pPr>
+        <w:rPr><w:color w:val="2A5C9E"/></w:rPr>
+        <w:pPr><w:ind w:left="227" w:hanging="227"/></w:pPr>
         </w:lvl>
         </w:abstractNum>
         \(nums)

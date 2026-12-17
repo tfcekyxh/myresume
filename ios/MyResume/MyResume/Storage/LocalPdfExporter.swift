@@ -29,6 +29,8 @@ enum LocalPdfExporter {
     private static let gray = CGColor(red: 0.45, green: 0.45, blue: 0.45, alpha: 1)    // 中灰，次要信息
     private static let faint = CGColor(red: 0.78, green: 0.78, blue: 0.78, alpha: 1)   // 浅灰，横线
     private static let accent = gray // 编号/横线走中灰，保留名字以少改调用点
+    private static let tagBg = CGColor(red: 0.10, green: 0.10, blue: 0.10, alpha: 1)   // 章节标签黑底
+    private static let tagText = CGColor(red: 1, green: 1, blue: 1, alpha: 1)          // 章节标签白字
 
     // MARK: - 绘制上下文
 
@@ -233,18 +235,25 @@ enum LocalPdfExporter {
         canvas.y += 2
     }
 
-    /// 章节标题：彩色粗体文字 + 紧贴文字下沿的横线（用户选定的样式）。
+    /// 章节标题：黑底白字标签（黑底只盖文字宽度，非通栏）+ 紧贴标签的浅灰横线。
     private static func section(_ title: String, canvas: Canvas, font: CTFont, bodyFont: CTFont) {
         canvas.y += 10 // 模块间距
         canvas.ensure(canvas.lineHeight(font) + canvas.lineHeight(bodyFont) * 2)
         let top = canvas.y
         let asc = canvas.ascenderRatio(font) * sectionSize
         let baseline = top + asc
+        let textW = canvas.width(of: title, font: font)
 
-        canvas.text(title, at: margin, baseline: baseline, font: font, color: Self.title)
+        // 黑底只盖住标题文字（左右各留 5pt padding），不通栏
+        let pad: CGFloat = 5
+        let tagH = canvas.lineHeight(font)
+        canvas.context.setFillColor(tagBg)
+        canvas.context.fill(CGRect(x: margin, y: canvas.cgY(top + tagH),
+                                   width: textW + pad * 2, height: tagH))
+        canvas.text(title, at: margin + pad, baseline: baseline, font: font, color: tagText)
 
-        // 横线紧贴文字下沿（基线下方 4pt），浅灰细线（弱元素）
-        let lineY = baseline + 4
+        // 横线紧贴标签下沿，铺满内容宽度
+        let lineY = top + tagH
         canvas.context.setStrokeColor(faint)
         canvas.context.setLineWidth(0.8)
         canvas.context.move(to: CGPoint(x: margin, y: canvas.cgY(lineY)))

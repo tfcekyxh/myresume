@@ -17,6 +17,7 @@ FILES = [
     ("Models/APIModels.swift",            "Models",    "sources"),
     ("Networking/AppConfig.swift",        "Networking","sources"),
     ("Storage/LocalDatabase.swift",       "Storage",   "sources"),
+    ("Storage/EmbeddedFont.swift",        "Storage",   "sources"),
     ("Storage/ZipWriter.swift",           "Storage",   "sources"),
     ("Storage/LocalDocxExporter.swift",   "Storage",   "sources"),
     ("Storage/LocalPdfExporter.swift",    "Storage",   "sources"),
@@ -42,6 +43,8 @@ FILES = [
     ("Views/ResumeForm/PointsEditor.swift","ResumeForm","sources"),
     ("Views/ResumeForm/PhotoField.swift", "ResumeForm","sources"),
     ("Assets.xcassets",                   "root",      "resources"),
+    ("Fonts/NotoSansSC-Regular.ttf", "Fonts", "resources"),
+    ("Fonts/NotoSansSC-Bold.ttf",    "Fonts", "resources"),
     ("Info.plist",                        "root",      "none"),
 ]
 
@@ -93,6 +96,7 @@ GROUP_IDS = {
     "Networking": nid(),
     "Services": nid(),
     "Storage": nid(),
+    "Fonts": nid(),
     "State": nid(),
     "Utils": nid(),
     "Views": nid(),
@@ -103,6 +107,7 @@ GROUP_NAMES = {
     "Networking": "Networking",
     "Services": "Services",
     "Storage": "Storage",
+    "Fonts": "Fonts",
     "State": "State",
     "Utils": "Utils",
     "Views": "Views",
@@ -182,7 +187,7 @@ add("/* End PBXFrameworksBuildPhase section */")
 add("\n/* Begin PBXGroup section */")
 # main group children: sub groups + files at root + products
 children = []
-for key in ["Models", "Networking", "Services", "State", "Utils", "Storage", "Views"]:
+for key in ["Models", "Networking", "Services", "State", "Utils", "Storage", "Fonts", "Views"]:
     children.append(f"{GROUP_IDS[key]} /* {key} */")
 children.append(f"{PRODUCTS_GROUP} /* Products */")
 # 测试源码在 ios/MyResume/MyResumeUITests/，相对主 group 的 path=MyResume 要往上一级
@@ -203,7 +208,7 @@ add("\t\t\tsourceTree = \"<group>\";")
 add("\t\t};")
 
 # sub groups
-for key in ["Models", "Networking", "Services", "State", "Utils", "Storage", "Views"]:
+for key in ["Models", "Networking", "Services", "State", "Utils", "Storage", "Fonts", "Views"]:
     if key == "Views":
         kids = [f"{GROUP_IDS['ResumeForm']} /* ResumeForm */"]
     else:

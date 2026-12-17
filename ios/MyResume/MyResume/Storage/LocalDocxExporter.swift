@@ -17,7 +17,7 @@ enum LocalDocxExporter {
             .init("_rels/.rels", rootRelsXML),
             .init("word/document.xml", document),
             .init("word/styles.xml", stylesXML(font: families)),
-            .init("word/numbering.xml", numberingXML),
+            .init("word/numbering.xml", numberingXML()),
             .init("word/_rels/document.xml.rels", documentRelsXML(hasPhoto: photoJPEG != nil)),
             .init("docProps/core.xml", coreXML),
             .init("docProps/app.xml", appXML),
@@ -29,75 +29,64 @@ enum LocalDocxExporter {
 
     private static func buildDocument(data: ResumeData, photoJPEG: Data?, font: String) -> Data {
         var body = ""
+        var numId = 1 // 每个要点模块用独立编号实例，从头计数（与 docx.ts 一致）
 
-        // 头部：基本信息（姓名/意向 + 联系方式两列表，右侧证件照）
+        // 头部：两列表格（左文字 / 右证件照），与 docx.ts header() 一致
         body += headerSection(data.basic, photo: photoJPEG != nil, font: font)
 
-        // 教育 / 技能 / 工作 / 实习 / 项目
         if !data.education.isEmpty {
             body += sectionTitle("教育经历", font: font)
             for item in data.education {
-                body += paragraph(runs: [
-                    run(item.school, bold: true, size: halfPoints(12), font: font),
-                    tabRun(),
-                    run(item.period, color: "7F7F7F", font: font),
-                ], font: font)
-                var sub = ""
-                if !item.degree.isEmpty { sub += item.degree }
-                if !item.major.isEmpty { sub += (sub.isEmpty ? "" : " · ") + item.major }
-                if !sub.isEmpty { body += paragraph(runs: [run(sub, font: font)], font: font) }
+                body += titleRow([item.school, item.degree, item.major], period: item.period, font: font)
             }
+            body += spacerParagraph()
         }
 
-        if !data.skills.isEmpty {
+        let skills = data.skills.filter { !$0.text.trimmingCharacters(in: .whitespaces).isEmpty }
+        if !skills.isEmpty {
             body += sectionTitle("专业技能", font: font)
-            for item in data.skills where !item.text.isEmpty {
-                body += numberedParagraph(item.text, font: font)
-            }
+            for skill in skills { body += numberedParagraph(skill.text, numId: numId, font: font) }
+            numId += 1
+            body += spacerParagraph()
         }
 
         for (title, items) in [("工作经历", data.work), ("实习经历", data.internship)] where !items.isEmpty {
             body += sectionTitle(title, font: font)
             for item in items {
-                body += paragraph(runs: [
-                    run(item.company, bold: true, size: halfPoints(12), font: font),
-                    tabRun(), tabRun(),
-                    run(item.period, color: "7F7F7F", font: font),
-                ], font: font)
+                body += titleRow([item.company, item.role], period: item.period, font: font)
                 if let summary = item.summary, !summary.isEmpty {
                     body += paragraph(runs: [run(summary, font: font)], font: font)
                 }
                 for point in item.points where !point.isEmpty {
-                    body += numberedParagraph(point, font: font)
+                    body += numberedParagraph(point, numId: numId, font: font)
                 }
+                numId += 1
             }
+            body += spacerParagraph()
         }
 
         if !data.projects.isEmpty {
             body += sectionTitle("项目经历", font: font)
             for item in data.projects {
-                body += paragraph(runs: [
-                    run(item.name, bold: true, size: halfPoints(12), font: font),
-                    tabRun(), tabRun(),
-                    run(item.period, color: "7F7F7F", font: font),
-                ], font: font)
-                var sub: [String] = []
-                if let type = item.type, !type.isEmpty { sub.append(type) }
-                if !item.techStack.isEmpty { sub.append(item.techStack) }
-                if !sub.isEmpty { body += paragraph(runs: [run(sub.joined(separator: " · "), font: font)], font: font) }
+                body += titleRow([item.name, item.type], period: item.period, font: font)
                 if !item.description.isEmpty { body += paragraph(runs: [run(item.description, font: font)], font: font) }
-                for point in item.points where !point.isEmpty {
-                    body += numberedParagraph(point, font: font)
+                if !item.techStack.isEmpty {
+                    body += paragraph(runs: [
+                        run("技术栈：", bold: true, font: font), run(item.techStack, font: font)
+                    ], font: font)
                 }
+                for point in item.points where !point.isEmpty {
+                    body += numberedParagraph(point, numId: numId, font: font)
+                }
+                numId += 1
             }
+            body += spacerParagraph()
         }
 
-        // 页脚
         if !data.footer.isEmpty {
             body += paragraph(runs: [run(data.footer, size: halfPoints(9), font: font)], font: font)
         }
 
-        // 页面设置 sectPr
         body += sectPr()
 
         let xml = """
@@ -112,78 +101,113 @@ enum LocalDocxExporter {
     // MARK: - 头部
 
     private static func headerSection(_ basic: BasicInfo, photo: Bool, font: String) -> String {
-        var p = "<w:p><w:pPr><w:spacing w:after=\"120\" w:line=\"264\" w:lineRule=\"auto\"/>"
-        if photo {
-            p += "<w:tabs><w:tab w:val=\"right\" w:pos=\"\(twips(18.6))\"/></w:tabs>"
-        }
-        p += "</w:pPr>"
-        // 姓名（大字号加粗）
+        // 左列：姓名（14pt 加粗）+ 求职意向 + 联系方式（docxt.ts header 的顺序）
+        var left = ""
         if !basic.name.isEmpty {
-            p += run(basic.name, bold: true, size: halfPoints(18), font: font)
+            left += "<w:p><w:pPr><w:spacing w:line=\"264\"/></w:pPr>" +
+                    run(basic.name, bold: true, size: halfPoints(14), font: font) + "</w:p>"
         }
-        if photo {
-            p += tabRun()
-            p += """
-            <w:r><w:drawing><wp:inline xmlns:wp="http://schemas.openxmlformats.org/drawingml/2006/wordprocessingDrawing">
-            <wp:extent cx="\(twips(1.98) * 635)" cy="\(twips(2.2) * 635)"/>
-            <wp:docPr id="1" name="photo"/>
-            <a:graphic xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main">
-            <a:graphicData uri="http://schemas.openxmlformats.org/drawingml/2006/picture">
-            <pic:pic xmlns:pic="http://schemas.openxmlformats.org/drawingml/2006/picture">
-            <pic:nvPicPr><pic:cNvPr id="0" name="photo"/><pic:cNvPicPr/></pic:nvPicPr>
-            <pic:blipFill><a:blip r:embed="rIdImage" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"/><a:stretch><a:fillRect/></a:stretch></pic:blipFill>
-            <pic:spPr><a:xfrm><a:off x="0" y="0"/><a:ext cx="\(twips(1.98) * 635)" cy="\(twips(2.2) * 635)"/></a:xfrm><a:prstGeom prst="rect"><a:avLst/></a:prstGeom></pic:spPr>
-            </pic:pic></a:graphicData></a:graphic></wp:inline></w:drawing></w:r>
-            """
+        if !basic.intention.trimmingCharacters(in: .whitespaces).isEmpty {
+            left += "<w:p><w:pPr><w:spacing w:line=\"264\"/></w:pPr>" +
+                    run(basic.intention, font: font) + "</w:p>"
         }
-        p += "</w:p>"
-
-        // 联系方式行
-        var contact: [String] = []
-        for value in [basic.intention, basic.gender, basic.age, basic.phone, basic.email] where !value.isEmpty {
-            contact.append(value)
-        }
+        let contact = [basic.gender, basic.age, basic.phone, basic.email]
+            .filter { !$0.trimmingCharacters(in: .whitespaces).isEmpty }
         if !contact.isEmpty {
-            p += paragraph(runs: [run(contact.joined(separator: "  "), font: font)], font: font)
+            left += "<w:p><w:pPr><w:spacing w:line=\"264\"/></w:pPr>" +
+                    run(contact.joined(separator: " · "), font: font) + "</w:p>"
         }
-        return p
+        let noBorders = "<w:tcBorders>" +
+            ["top","left","bottom","right"].map { "<w:\($0) w:val=\"none\" w:color=\"auto\" w:sz=\"0\"/>" }.joined() +
+            "</w:tcBorders>"
+        let leftCell = "<w:tc><w:tcPr>\(noBorders)</w:tcPr>\(left)</w:tc>"
+        var rightCell = "<w:tc><w:tcPr>\(noBorders)</w:tcPr><w:p/></w:tc>"
+        if photo {
+            rightCell = "<w:tc><w:tcPr>\(noBorders)</w:tcPr><w:p><w:r><w:drawing>" +
+                "<wp:inline xmlns:wp=\"http://schemas.openxmlformats.org/drawingml/2006/wordprocessingDrawing\">" +
+                "<wp:extent cx=\"\(twips(1.98) * 635)\" cy=\"\(twips(2.2) * 635)\"/>" +
+                "<wp:docPr id=\"1\" name=\"photo\"/>" +
+                "<a:graphic xmlns:a=\"http://schemas.openxmlformats.org/drawingml/2006/main\">" +
+                "<a:graphicData uri=\"http://schemas.openxmlformats.org/drawingml/2006/picture\">" +
+                "<pic:pic xmlns:pic=\"http://schemas.openxmlformats.org/drawingml/2006/picture\">" +
+                "<pic:nvPicPr><pic:cNvPr id=\"0\" name=\"photo\"/><pic:cNvPicPr/></pic:nvPicPr>" +
+                "<pic:blipFill><a:blip r:embed=\"rIdImage\" xmlns:r=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships\"/>" +
+                "<a:stretch><a:fillRect/></a:stretch></pic:blipFill>" +
+                "<pic:spPr><a:xfrm><a:off x=\"0\" y=\"0\"/>" +
+                "<a:ext cx=\"\(twips(1.98) * 635)\" cy=\"\(twips(2.2) * 635)\"/></a:xfrm>" +
+                "<a:prstGeom prst=\"rect\"><a:avLst/></a:prstGeom></pic:spPr>" +
+                "</pic:pic></a:graphicData></a:graphic></wp:inline></w:drawing></w:r></w:p></w:tc>"
+        }
+        let textW = twips(21 - 3 - 1.98 - 0.75)
+        let photoW = twips(1.98)
+        return "<w:tbl><w:tblPr><w:tblW w:w=\"\(twips(18))\" w:type=\"dxa\"/>" +
+            "<w:tblBorders><w:top w:val=\"none\" w:sz=\"0\"/><w:left w:val=\"none\" w:sz=\"0\"/>" +
+            "<w:bottom w:val=\"none\" w:sz=\"0\"/><w:right w:val=\"none\" w:sz=\"0\"/>" +
+            "<w:insideH w:val=\"none\" w:sz=\"0\"/><w:insideV w:val=\"none\" w:sz=\"0\"/></w:tblBorders></w:tblPr>" +
+            "<w:tblGrid><w:gridCol w:w=\"\(textW)\"/><w:gridCol w:w=\"\(photoW)\"/></w:tblGrid>" +
+            "<w:tr>\(leftCell)\(rightCell)</w:tr></w:tbl>"
     }
 
     // MARK: - 段落 / run 构造
 
     private static func run(_ text: String, bold: Bool = false, size: Int? = nil,
-                            color: String? = nil, font: String) -> String {
+                            color: String? = nil, shading: String? = nil, font: String) -> String {
         let escaped = escapeXML(text)
         var rpr = "<w:rPr><w:rFonts w:ascii=\"\(font)\" w:eastAsia=\"\(font)\" w:hAnsi=\"\(font)\"/>"
-        if bold { rpr += "<w:b/>" }
-        if let size { rpr += "<w:sz w:val=\"\(size)\"/><w:szCs w:val=\"\(size)\"/>" }
+        if bold { rpr += "<w:b/><w:bCs/>" }
         if let color { rpr += "<w:color w:val=\"\(color)\"/>" }
+        if let size { rpr += "<w:sz w:val=\"\(size)\"/><w:szCs w:val=\"\(size)\"/>" }
+        if let shading { rpr += "<w:shd w:fill=\"\(shading)\" w:val=\"clear\"/>" }
         rpr += "</w:rPr>"
-        // xml:space 保留首尾空格
         return "<w:r>\(rpr)<w:t xml:space=\"preserve\">\(escaped)</w:t></w:r>"
     }
 
-    private static func tabRun() -> String { "<w:r><w:tab/></w:r>" }
+    /// 条目标题行：段落制表位 left 1984/2778 + right 10205，各栏用制表符分隔，时间灰色右对齐。
+    private static func titleRow(_ columns: [String?], period: String?, font: String) -> String {
+        let parts = columns.compactMap { $0 }.filter { !$0.trimmingCharacters(in: .whitespaces).isEmpty }
+        var ppr = "<w:pPr><w:tabs>" +
+            "<w:tab w:val=\"left\" w:pos=\"1984\"/>" +
+            "<w:tab w:val=\"left\" w:pos=\"2778\"/>" +
+            "<w:tab w:val=\"right\" w:pos=\"10205\"/>" +
+            "</w:tabs><w:spacing w:line=\"264\"/><w:ind w:left=\"0\" w:right=\"0\"/></w:pPr>"
+        var runs = ""
+        if let first = parts.first {
+            runs += run(first, bold: true, size: halfPoints(12), font: font)
+        }
+        // 后续栏前文本带一个制表符，跳到对应制表位
+        for part in parts.dropFirst() {
+            runs += run("\t" + part, font: font)
+        }
+        if let period, !period.trimmingCharacters(in: .whitespaces).isEmpty {
+            runs += run("\t" + period, color: "7F7F7F", font: font)
+        }
+        return "<w:p>\(ppr)\(runs)</w:p>"
+    }
 
     private static func paragraph(runs: [String], font: String, align: String? = nil) -> String {
-        var ppr = "<w:pPr><w:spacing w:after=\"40\" w:line=\"264\" w:lineRule=\"auto\"/>"
+        var ppr = "<w:pPr><w:spacing w:line=\"264\"/>"
         if let align { ppr += "<w:jc w:val=\"\(align)\"/>" }
         ppr += "</w:pPr>"
         return "<w:p>\(ppr)\(runs.joined())</w:p>"
     }
 
-    private static func numberedParagraph(_ text: String, font: String) -> String {
-        let ppr = "<w:pPr><w:numPr><w:ilvl w:val=\"0\"/><w:numId w:val=\"1\"/></w:numPr>" +
-                  "<w:spacing w:after=\"20\" w:line=\"264\" w:lineRule=\"auto\"/></w:pPr>"
+    private static func spacerParagraph() -> String {
+        "<w:p><w:pPr><w:spacing w:line=\"264\"/></w:pPr></w:p>"
+    }
+
+    private static func numberedParagraph(_ text: String, numId: Int, font: String) -> String {
+        let ppr = "<w:pPr><w:pStyle w:val=\"ListParagraph\"/>" +
+                  "<w:numPr><w:ilvl w:val=\"0\"/><w:numId w:val=\"\(numId)\"/></w:numPr>" +
+                  "<w:spacing w:line=\"264\"/></w:pPr>"
         return "<w:p>\(ppr)\(run(text, font: font))</w:p>"
     }
 
+    /// 章节标题：run 级底纹（只盖文字）+ 段落下边框，与 docx.ts 一致。
     private static func sectionTitle(_ title: String, font: String) -> String {
-        let ppr = "<w:pPr><w:shd w:val=\"clear\" w:fill=\"000000\"/>" +
-                  "<w:spacing w:before=\"120\" w:after=\"60\"/>" +
-                  "<w:pBdr><w:bottom w:val=\"single\" w:sz=\"4\" w:space=\"0\" w:color=\"D9D9D9\"/></w:pBdr>" +
-                  "</w:pPr>"
-        let r = run(title, bold: true, size: halfPoints(14), color: "FFFFFF", font: font)
+        let ppr = "<w:pPr><w:pBdr><w:bottom w:val=\"single\" w:color=\"D9D9D9\" w:sz=\"4\"/></w:pBdr>" +
+                  "<w:spacing w:line=\"264\"/></w:pPr>"
+        let r = run(title, bold: true, size: halfPoints(14), color: "FFFFFF",
+                    shading: "000000", font: font)
         return "<w:p>\(ppr)\(r)</w:p>"
     }
 
@@ -253,22 +277,29 @@ enum LocalDocxExporter {
         <w:sz w:val="20"/><w:szCs w:val="20"/>
         </w:rPr></w:rPrDefault></w:docDefaults>
         <w:style w:type="paragraph" w:default="1" w:styleId="Normal"><w:name w:val="Normal"/></w:style>
+        <w:style w:type="paragraph" w:styleId="ListParagraph"><w:name w:val="List Paragraph"/>
+        <w:basedOn w:val="Normal"/></w:style>
         </w:styles>
         """.utf8)
     }
 
-    private static let numberingXML = Data("""
-    <?xml version="1.0" encoding="UTF-8" standalone="yes"?>
-    <w:numbering xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main">
-    <w:abstractNum w:abstractNumId="0">
-    <w:lvl w:ilvl="0"><w:start w:val="1"/><w:numFmt w:val="decimal"/>
-    <w:lvlText w:val="%1."/><w:lvlJc w:val="left"/>
-    <w:pPr><w:ind w:left="198" w:hanging="198"/></w:pPr>
-    </w:lvl>
-    </w:abstractNum>
-    <w:num w:numId="1"><w:abstractNumId w:val="0"/></w:num>
-    </w:numbering>
-    """.utf8)
+    /// 每个要点模块用独立 numId（都指向同一 abstractNum，因此各自从 1 开始计数）。
+    private static func numberingXML() -> Data {
+        var nums = ""
+        for id in 1...20 { nums += "<w:num w:numId=\"\(id)\"><w:abstractNumId w:val=\"0\"/></w:num>" }
+        return Data("""
+        <?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+        <w:numbering xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main">
+        <w:abstractNum w:abstractNumId="0">
+        <w:lvl w:ilvl="0"><w:start w:val="1"/><w:numFmt w:val="decimal"/>
+        <w:lvlText w:val="%1."/><w:lvlJc w:val="left"/>
+        <w:pPr><w:ind w:left="198" w:hanging="198"/></w:pPr>
+        </w:lvl>
+        </w:abstractNum>
+        \(nums)
+        </w:numbering>
+        """.utf8)
+    }
 
     private static let coreXML = Data("""
     <?xml version="1.0" encoding="UTF-8" standalone="yes"?>

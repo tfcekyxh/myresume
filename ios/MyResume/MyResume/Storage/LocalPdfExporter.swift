@@ -2,12 +2,9 @@ import Foundation
 import CoreGraphics
 import CoreText
 
-/// 本地 PDF 导出：用 CoreGraphics + CoreText 直接绘制到 PDF 上下文，纯系统框架，
-/// 不依赖服务端 PDFKit(Node) 与内嵌 TTF。中文字体用系统字体（PingFang SC / 等线），
-/// 由 CoreText 处理字形，无需 App 内嵌字体文件。
-///
-/// 版式与 shared/src/style-constants.ts 一致：A4（595×842pt）、1.5cm 边距、
-/// 正文 10pt、章节标题 14pt 白字黑底、条目标题 12pt 加粗、要点十进制编号、页脚 9pt。
+/// 本地 PDF 导出：逐函数复刻 server/src/pdf.ts 的版式，字体用 App 内嵌的 NotoSansSC。
+/// 排版数值来自 shared/src/style-constants.ts（A4、1.5cm 边距、正文 10pt、
+/// 章节标题 14pt 白字黑底+灰线、条目标题 12pt 加粗+时间右对齐、要点 10pt 悬挂缩进、页脚 9pt）。
 enum LocalPdfExporter {
     private static let ptPerCm = 72.0 / 2.54
     private static func pt(_ cm: Double) -> CGFloat { CGFloat(cm * ptPerCm) }
@@ -16,156 +13,274 @@ enum LocalPdfExporter {
     private static let pageH = pt(29.7)
     private static let margin = pt(1.5)
     private static let contentW = pageW - margin * 2
+    private static let contentBottom = pageH - pt(1.5)
 
     private static let bodySize: CGFloat = 10
     private static let sectionSize: CGFloat = 14
     private static let itemSize: CGFloat = 12
     private static let footerSize: CGFloat = 9
-    private static let lineHeight: CGFloat = 14
+    private static let lineSpacing: CGFloat = 1.1
 
-    /// 绘制上下文封装：持有 CGContext 与游标 y，自动分页。
+    private static let black = CGColor(red: 0, green: 0, blue: 0, alpha: 1)
+    private static let white = CGColor(red: 1, green: 1, blue: 1, alpha: 1)
+    private static let gray = CGColor(red: 0.498, green: 0.498, blue: 0.498, alpha: 1)
+    private static let borderGray = CGColor(red: 0.851, green: 0.851, blue: 0.851, alpha: 1)
+
+    // MARK: - 绘制上下文
+
     private final class Canvas {
         let context: CGContext
+        /// 距页面顶部的距离（向下增长），绘制时用 cgY 转成 CoreGraphics 的左下原点坐标。
         var y: CGFloat
-        let fontName: String
-        init(context: CGContext, top: CGFloat, fontName: String) {
-            self.context = context
-            self.y = top
-            self.fontName = fontName
+        init(_ ctx: CGContext) { self.context = ctx; self.y = margin }
+        func cgY(_ topDistance: CGFloat) -> CGFloat { pageH - topDistance }
+
+        func ascenderRatio(_ font: CTFont) -> CGFloat {
+            let asc = CTFontGetAscent(font)
+            let desc = CTFontGetDescent(font)
+            let leading = CTFontGetLeading(font)
+            return asc / (asc + desc + leading)
+        }
+
+        func lineHeight(_ font: CTFont) -> CGFloat {
+            (CTFontGetAscent(font) + CTFontGetDescent(font) + CTFontGetLeading(font)) * lineSpacing
         }
 
         func ensure(_ needed: CGFloat) {
-            if y - needed < margin {
+            if y + needed > contentBottom {
                 context.endPage()
-                y = pageH - margin
+                var box = CGRect(x: 0, y: 0, width: pageW, height: pageH)
+                context.beginPage(mediaBox: &box)
+                y = margin
             }
         }
 
-        func font(_ size: CGFloat, bold: Bool = false) -> CTFont {
-            let suffix = bold ? " Semibold" : ""
-            return CTFontCreateWithName("\(fontName)\(suffix)" as CFString, size, nil)
+        @discardableResult
+        func text(_ string: String, at x: CGFloat, baseline: CGFloat,
+                  font: CTFont, color: CGColor) -> CGFloat {
+            guard !string.isEmpty else { return 0 }
+            let attrs: [String: Any] = [
+                kCTFontAttributeName as String: font,
+                kCTForegroundColorAttributeName as String: color,
+            ]
+            let cfStr = CFAttributedStringCreate(kCFAllocatorDefault, string as CFString, attrs as CFDictionary)!
+            let line = CTLineCreateWithAttributedString(cfStr)
+            context.textMatrix = .identity
+            context.textPosition = CGPoint(x: x, y: cgY(baseline))
+            CTLineDraw(line, context)
+            return CGFloat(CTLineGetTypographicBounds(line, nil, nil, nil))
         }
 
-        /// 在游标处绘制一行，并下移一行高。
-        func line(_ text: String, size: CGFloat, bold: Bool = false,
-                  gray: Bool = false, x: CGFloat? = nil, indent: CGFloat = 0) {
-            guard !text.isEmpty else { return }
-            ensure(lineHeight)
-            let ctFont = font(size, bold: bold)
-            var attrs: [String: Any] = [kCTFontAttributeName as String: ctFont]
-            let rgb: CGFloat = gray ? 0.5 : 0
-            attrs[kCTForegroundColorAttributeName as String] = CGColor(red: rgb, green: rgb, blue: rgb, alpha: 1)
-            let cfAttrs = attrs as CFDictionary
-            let cfStr = CFAttributedStringCreate(kCFAllocatorDefault, text as CFString, cfAttrs)
-            guard let str = cfStr else { return }
-            let ctLine = CTLineCreateWithAttributedString(str)
-            let px = (x ?? margin) + indent
-            context.textMatrix = CGAffineTransform.identity
-            context.textPosition = CGPoint(x: px, y: y - size)
-            CTLineDraw(ctLine, context)
-            y -= lineHeight
+        func width(of string: String, font: CTFont) -> CGFloat {
+            let attrs: [String: Any] = [kCTFontAttributeName as String: font]
+            let cfStr = CFAttributedStringCreate(kCFAllocatorDefault, string as CFString, attrs as CFDictionary)!
+            let line = CTLineCreateWithAttributedString(cfStr)
+            return CGFloat(CTLineGetTypographicBounds(line, nil, nil, nil))
         }
 
-        /// 黑底白字的章节标题条。
-        func section(_ title: String) {
-            let bar = sectionSize + 8
-            ensure(bar + 8)
-            y -= 2
-            context.setFillColor(red: 0, green: 0, blue: 0, alpha: 1)
-            context.fill(CGRect(x: margin, y: y - 4, width: contentW, height: bar))
-            var attrs: [String: Any] = [kCTFontAttributeName as String: font(sectionSize, bold: true)]
-            attrs[kCTForegroundColorAttributeName as String] = CGColor(red: 1, green: 1, blue: 1, alpha: 1)
-            guard let str = CFAttributedStringCreate(kCFAllocatorDefault, (" " + title) as CFString, attrs as CFDictionary) else { return }
-            let ctLine = CTLineCreateWithAttributedString(str)
-            context.textMatrix = CGAffineTransform.identity
-            context.textPosition = CGPoint(x: margin, y: y - sectionSize)
-            CTLineDraw(ctLine, context)
-            y -= bar + 4
+        func wrapped(_ string: String, x: CGFloat, width maxWidth: CGFloat,
+                     font: CTFont, color: CGColor) -> CGFloat {
+            let lines = breakLines(string, font: font, maxWidth: maxWidth)
+            let lh = lineHeight(font)
+            let asc = ascenderRatio(font) * CTFontGetSize(font)
+            for lineText in lines {
+                ensure(lh)
+                text(lineText, at: x, baseline: y + asc, font: font, color: color)
+                y += lh
+            }
+            return lh * CGFloat(max(lines.count, 1))
         }
 
-        func numbered(_ text: String, index: Int) {
-            line("\(index). \(text)", size: bodySize, indent: pt(0.35))
+        private func breakLines(_ string: String, font: CTFont, maxWidth: CGFloat) -> [String] {
+            guard !string.isEmpty else { return [] }
+            var result: [String] = []
+            var current = ""
+            for ch in string {
+                if ch == "\n" {
+                    result.append(current); current = ""; continue
+                }
+                let candidate = current + String(ch)
+                if width(of: candidate, font: font) > maxWidth && !current.isEmpty {
+                    result.append(current)
+                    current = String(ch)
+                } else {
+                    current = candidate
+                }
+            }
+            if !current.isEmpty { result.append(current) }
+            return result.isEmpty ? [""] : result
         }
     }
 
+    // MARK: - 主流程
+
     static func export(data: ResumeData, fontFamily: String) -> Data {
-        let family = fontFamily.isEmpty ? "PingFang SC" : fontFamily
-        let result = NSMutableData()
-        var mediaBox = CGRect(x: 0, y: 0, width: pageW, height: pageH)
-        let consumer = CGDataConsumer(data: result as CFMutableData)!
-        guard let ctx = CGContext(consumer: consumer, mediaBox: &mediaBox, nil) else {
-            return Data()
-        }
-        ctx.beginPage(mediaBox: &mediaBox)
-        let canvas = Canvas(context: ctx, top: pageH - margin, fontName: family)
+        _ = fontFamily // 本地版统一用内嵌 NotoSansSC
+        let output = NSMutableData()
+        var box = CGRect(x: 0, y: 0, width: pageW, height: pageH)
+        guard let consumer = CGDataConsumer(data: output as CFMutableData),
+              let ctx = CGContext(consumer: consumer, mediaBox: &box, nil) else { return Data() }
+        ctx.beginPage(mediaBox: &box)
+        let canvas = Canvas(ctx)
 
-        // 头部
-        if !data.basic.name.isEmpty {
-            canvas.line(data.basic.name, size: 18, bold: true)
-        }
-        var contact: [String] = []
-        for value in [data.basic.intention, data.basic.gender, data.basic.age, data.basic.phone, data.basic.email]
-        where !value.isEmpty { contact.append(value) }
-        if !contact.isEmpty {
-            canvas.line(contact.joined(separator: "  "), size: bodySize)
-        }
-        canvas.y -= 4
+        let bodyFont = EmbeddedFont.font(size: bodySize)
+        let bodyBold = EmbeddedFont.font(size: bodySize, bold: true)
+        let itemFont = EmbeddedFont.font(size: itemSize, bold: true)
+        let sectionFont = EmbeddedFont.font(size: sectionSize, bold: true)
+        let footerFont = EmbeddedFont.font(size: footerSize)
 
-        // 教育
+        drawHeader(data, canvas: canvas, bodyFont: bodyFont, sectionFont: sectionFont)
+
         if !data.education.isEmpty {
-            canvas.section("教育经历")
+            section("教育经历", canvas: canvas, font: sectionFont, bodyFont: bodyFont)
             for item in data.education {
-                canvas.line("\(item.school)    \(item.period)", size: itemSize, bold: true)
-                var sub: [String] = []
-                if !item.degree.isEmpty { sub.append(item.degree) }
-                if !item.major.isEmpty { sub.append(item.major) }
-                canvas.line(sub.joined(separator: " · "), size: bodySize)
+                titleRow([item.school, item.degree, item.major], period: item.period,
+                         canvas: canvas, itemFont: itemFont, bodyFont: bodyFont)
             }
+            spacer(canvas, bodyFont: bodyFont)
         }
 
-        // 技能
-        if !data.skills.isEmpty {
-            canvas.section("专业技能")
-            for (i, item) in data.skills.enumerated() where !item.text.isEmpty {
-                canvas.numbered(item.text, index: i + 1)
-            }
+        let skills = data.skills.filter { !$0.text.trimmingCharacters(in: .whitespaces).isEmpty }
+        if !skills.isEmpty {
+            section("专业技能", canvas: canvas, font: sectionFont, bodyFont: bodyFont)
+            points(skills.map { $0.text }, canvas: canvas, font: bodyFont)
+            spacer(canvas, bodyFont: bodyFont)
         }
 
-        // 工作 / 实习
-        for (title, items) in [("工作经历", data.work), ("实习经历", data.internship)] where !items.isEmpty {
-            canvas.section(title)
-            for item in items {
-                canvas.line("\(item.company)    \(item.period)", size: itemSize, bold: true)
-                if let summary = item.summary, !summary.isEmpty { canvas.line(summary, size: bodySize) }
-                for (i, point) in item.points.enumerated() where !point.isEmpty {
-                    canvas.numbered(point, index: i + 1)
+        let groups: [(String, [Any])] = [
+            ("工作经历", data.work), ("实习经历", data.internship), ("项目经历", data.projects)
+        ]
+        for (title, items) in groups where !items.isEmpty {
+            section(title, canvas: canvas, font: sectionFont, bodyFont: bodyFont)
+            for (i, raw) in items.enumerated() {
+                if i > 0 { spacer(canvas, bodyFont: bodyFont) }
+                if title == "项目经历", let p = raw as? ProjectItem {
+                    titleRow([p.name, p.type], period: p.period, canvas: canvas,
+                             itemFont: itemFont, bodyFont: bodyFont)
+                    if !p.description.isEmpty {
+                        paragraph(p.description, canvas: canvas, font: bodyFont)
+                    }
+                    if !p.techStack.isEmpty {
+                        let label = "技术栈："
+                        let boldW = canvas.width(of: label, font: bodyBold)
+                        canvas.text(label, at: margin,
+                                    baseline: canvas.y + canvas.ascenderRatio(bodyBold) * bodySize,
+                                    font: bodyBold, color: black)
+                        _ = canvas.wrapped(p.techStack, x: margin + boldW,
+                                           width: contentW - boldW, font: bodyFont, color: black)
+                    }
+                    points(p.points, canvas: canvas, font: bodyFont)
+                } else if let e = raw as? ExperienceItem {
+                    titleRow([e.company, e.role], period: e.period, canvas: canvas,
+                             itemFont: itemFont, bodyFont: bodyFont)
+                    if let summary = e.summary, !summary.isEmpty {
+                        paragraph(summary, canvas: canvas, font: bodyFont)
+                    }
+                    points(e.points, canvas: canvas, font: bodyFont)
                 }
             }
+            spacer(canvas, bodyFont: bodyFont)
         }
 
-        // 项目
-        if !data.projects.isEmpty {
-            canvas.section("项目经历")
-            for item in data.projects {
-                canvas.line("\(item.name)    \(item.period)", size: itemSize, bold: true)
-                var sub: [String] = []
-                if let type = item.type, !type.isEmpty { sub.append(type) }
-                if !item.techStack.isEmpty { sub.append(item.techStack) }
-                canvas.line(sub.joined(separator: " · "), size: bodySize)
-                if !item.description.isEmpty { canvas.line(item.description, size: bodySize) }
-                for (i, point) in item.points.enumerated() where !point.isEmpty {
-                    canvas.numbered(point, index: i + 1)
-                }
-            }
-        }
-
-        // 页脚
-        if !data.footer.isEmpty {
-            canvas.y -= 6
-            canvas.line(data.footer, size: footerSize)
+        if !data.footer.trimmingCharacters(in: .whitespaces).isEmpty {
+            canvas.y += 4
+            _ = canvas.wrapped(data.footer, x: margin, width: contentW, font: footerFont, color: black)
         }
 
         ctx.endPage()
-        return result as Data
+        ctx.closePDF()
+        return output as Data
+    }
+
+    // MARK: - 模块绘制
+
+    private static func drawHeader(_ data: ResumeData, canvas: Canvas,
+                                   bodyFont: CTFont, sectionFont: CTFont) {
+        let basic = data.basic
+        let top = canvas.y
+        let asc = canvas.ascenderRatio(sectionFont) * sectionSize
+        canvas.text(basic.name, at: margin, baseline: top + asc, font: sectionFont, color: black)
+        canvas.y += canvas.lineHeight(sectionFont)
+
+        let contact = [basic.gender, basic.age, basic.phone, basic.email]
+            .filter { !$0.trimmingCharacters(in: .whitespaces).isEmpty }
+        let lines = [basic.intention, contact.joined(separator: " · ")]
+        for line in lines where !line.trimmingCharacters(in: .whitespaces).isEmpty {
+            let asc2 = canvas.ascenderRatio(bodyFont) * bodySize
+            canvas.text(line, at: margin, baseline: canvas.y + asc2, font: bodyFont, color: black)
+            canvas.y += canvas.lineHeight(bodyFont)
+        }
+        canvas.y += 2
+    }
+
+    /// 章节标题：黑底只盖文字宽度、灰下划线、白字——复刻 pdf.ts sectionTitle。
+    private static func section(_ title: String, canvas: Canvas, font: CTFont, bodyFont: CTFont) {
+        canvas.ensure(canvas.lineHeight(font) + canvas.lineHeight(bodyFont) * 2)
+        let top = canvas.y
+        let lh = canvas.lineHeight(font)
+        let asc = canvas.ascenderRatio(font) * sectionSize
+        let w = canvas.width(of: title, font: font)
+
+        canvas.context.setFillColor(black)
+        canvas.context.fill(CGRect(x: margin, y: canvas.cgY(top + lh), width: w, height: lh))
+        canvas.text(title, at: margin, baseline: top + asc, font: font, color: white)
+
+        let borderY = top + lh
+        canvas.context.setStrokeColor(borderGray)
+        canvas.context.setLineWidth(0.5)
+        canvas.context.move(to: CGPoint(x: margin, y: canvas.cgY(borderY)))
+        canvas.context.addLine(to: CGPoint(x: margin + contentW, y: canvas.cgY(borderY)))
+        canvas.context.strokePath()
+
+        canvas.y = borderY + 0.5
+    }
+
+    /// 条目标题行：多栏固定位置、首栏粗体、时间灰色右对齐——复刻 pdf.ts titleRow。
+    private static func titleRow(_ columns: [String?], period: String?,
+                                 canvas: Canvas, itemFont: CTFont, bodyFont: CTFont) {
+        let parts = columns.compactMap { $0 }.filter { !$0.trimmingCharacters(in: .whitespaces).isEmpty }
+        let hasPeriod = period.map { !$0.trimmingCharacters(in: .whitespaces).isEmpty } ?? false
+        guard !parts.isEmpty || hasPeriod else { return }
+
+        canvas.ensure(canvas.lineHeight(itemFont) + canvas.lineHeight(bodyFont))
+        let top = canvas.y
+        let baseline = top + canvas.ascenderRatio(itemFont) * itemSize
+
+        if let first = parts.first {
+            canvas.text(first, at: margin, baseline: baseline, font: itemFont, color: black)
+        }
+        let starts = [pt(3.5), pt(4.9)]
+        for (i, part) in parts.dropFirst().enumerated() where i < starts.count {
+            canvas.text(part, at: margin + starts[i], baseline: baseline, font: bodyFont, color: black)
+        }
+        if let period, hasPeriod {
+            let w = canvas.width(of: period, font: bodyFont)
+            canvas.text(period, at: margin + contentW - w, baseline: baseline,
+                        font: bodyFont, color: gray)
+        }
+        canvas.y = top + canvas.lineHeight(itemFont)
+    }
+
+    private static func paragraph(_ text: String, canvas: Canvas, font: CTFont) {
+        _ = canvas.wrapped(text, x: margin, width: contentW, font: font, color: black)
+    }
+
+    /// 十进制编号 + 悬挂缩进——复刻 pdf.ts points。
+    private static func points(_ list: [String], canvas: Canvas, font: CTFont) {
+        let indent = pt(0.35)
+        let valid = list.filter { !$0.trimmingCharacters(in: .whitespaces).isEmpty }
+        for (i, point) in valid.enumerated() {
+            let lh = canvas.lineHeight(font)
+            canvas.ensure(lh)
+            let top = canvas.y
+            let asc = canvas.ascenderRatio(font) * bodySize
+            canvas.text("\(i + 1).", at: margin, baseline: top + asc, font: font, color: black)
+            _ = canvas.wrapped(point, x: margin + indent, width: contentW - indent,
+                               font: font, color: black)
+        }
+    }
+
+    private static func spacer(_ canvas: Canvas, bodyFont: CTFont) {
+        canvas.y += canvas.lineHeight(bodyFont)
     }
 }

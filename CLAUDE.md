@@ -295,6 +295,15 @@ bun run demo:seed        # 只重建演示账号与基线数据
 - **PDF 写出必须 `ctx.closePDF()`**：只 `endPage()` 不 close 会产出缺 xref/trailer 的损坏 PDF（`file` 看着像 PDF 但任何阅读器打不开）。本地验证要用 `pdftoppm` 真渲染，别只用 `file` 判断。
 - **内嵌字体资源**：`generate_pbxproj.py` 的 PBXFileReference 必须为每个资源扩展名加分支（如 `.ttf` 要 `lastKnownFileType = file`），否则 build file 悬空引用未定义 ID（Xcode 可能容忍但 CI 的 ID 完整性校验会失败）。字体内嵌到 PDF 靠 `CTFontManagerRegisterGraphicsFont` 从 bundle 注册，再用 PS 名 `NotoSansSC-Regular/Bold` 建 CTFont，CoreGraphics 自动子集化。
 
+### 备份/迁移的坑（修复过，勿再犯）
+
+- **设置页 dismiss 后 `ResumeListView.task` 会重跑**：原先 `.task` 里无条件 `jumpToLastResume()`，
+  导致点「数据备份」被跳转覆盖成简历编辑页。现在用 `MainNavigationView.didInitialJump` 守卫，冷启动只跳一次。
+- **整库数据变化后必须通知列表刷新**：`.task` 不会因页内 present/dismiss 重跑；导入备份/清空数据后靠
+  `Notification.Name.resumeDataDidChange`（在 BackupService 里 post，ResumeListView `.onReceive` 监听 load）。
+- **导入必须事务**：`importSnapshot` 用 BEGIN/COMMIT/ROLLBACK 包裹 DELETE+INSERT，失败回滚，返回 users=0
+  让 BackupService 抛「原数据已保留」。photoId 由 resume id 派生，不要用 base64 内容拼。
+
 ### E2E UI 测试
 
 - `ios/MyResume/MyResumeUITests/` 有 10 个 XCTest 用例（启动免登录直达列表、列表 CRUD、表单草稿、添加条目、版本、设置）。本地版无需 Mock API——测试直接操作真实 App，每个用例独立沙盒，数据通过 UI 新建。

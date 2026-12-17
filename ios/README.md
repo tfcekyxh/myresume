@@ -30,9 +30,13 @@ ios/MyResume/
     Storage/                   ★ 本地化核心
       LocalDatabase.swift      SQLite3 封装：resumes + resume_versions 两表，Documents/myresume.sqlite3
       ZipWriter.swift          纯 Foundation ZIP 写入（stored），用于 docx / 备份
-      LocalDocxExporter.swift  手写 OOXML 生成 docx（版式对齐 shared/style-constants.ts）
-      LocalPdfExporter.swift   CoreGraphics + CoreText 生成 PDF
+      EmbeddedFont.swift       从 bundle 注册内嵌 NotoSansSC（Regular/Bold）到 CoreText
+      LocalDocxExporter.swift  手写 OOXML 生成 docx（结构与后端 docx.ts 逐项对齐）
+      LocalPdfExporter.swift   CoreGraphics + CoreText 生成 PDF（逐函数复刻后端 pdf.ts）
       LocalResumeParser.swift  文本 → ResumeData 的本地规则解析（替代 AI）
+    Fonts/
+      NotoSansSC-Regular.ttf   内嵌中文字体（10MB，与 server/assets/fonts 同一份）
+      NotoSansSC-Bold.ttf      内嵌中文字体粗体（10MB）
     Services/APIServices.swift 语义化接口，内部走本地存储/导出/备份
     State/
       AppState.swift           固定本地用户（免登录）
@@ -86,8 +90,8 @@ SQLite3 通过 target 的 `OTHER_LDFLAGS = ("$(inherited)", "-lsqlite3")` 链接
 | 草稿自动保存 | 1s 防抖整体覆盖本地记录；`scenePhase` 进后台时 flush |
 | 版本存档/恢复 | 本地 `resume_versions` 表，只读快照 |
 | 证件照 | 压缩后 base64 存本地，导出 docx 时嵌入 |
-| 服务端生成 docx | 本地手写 OOXML（`LocalDocxExporter`），版式对齐共享常量 |
-| 服务端生成 PDF | 本地 CoreGraphics + CoreText 绘制（`LocalPdfExporter`），用系统字体 |
+| 服务端生成 docx | 本地手写 OOXML（`LocalDocxExporter`），结构与后端 docx.ts 逐项对齐：章节标题用 run 级底纹（只盖文字）、制表位多栏+时间右对齐、每模块独立编号实例 |
+| 服务端生成 PDF | 本地 CoreGraphics + CoreText 绘制（`LocalPdfExporter`），逐函数复刻后端 pdf.ts：章节标签黑底白字+灰线、时间右对齐、悬挂缩进；用内嵌 NotoSansSC 字体，任何设备观感一致 |
 | AI 结构化解析导入 | 本地规则解析（`LocalResumeParser`），识别联系方式/章节/要点，识别不到的字段留空由用户补 |
 | 浏览器下载 | `UIActivityViewController` 分享到「文件」App |
 | 文件选择 | `UIDocumentPickerViewController`（.txt/.md/.docx/.pdf/.json） |
@@ -97,8 +101,10 @@ SQLite3 通过 target 的 `OTHER_LDFLAGS = ("$(inherited)", "-lsqlite3")` 链接
 ### 已知限制
 
 - **规则导入不如 AI**：`LocalResumeParser` 用启发式规则，复杂版式的简历可能字段识别不全，需手动补全。
-- **PDF 字体**：用系统字体（PingFang SC / 等线），不内嵌 TTF；在没装这些字体的设备上由系统回退，
-  观感可能与 Web 版（内嵌思源黑体）略有差异。
+- **IPA 体积**：因内嵌 NotoSansSC Regular/Bold 共 20MB，IPA 约 12MB（此前约 327KB）。这是换取
+  「导出 PDF 在任何设备都与 Web 版观感一致」的代价。
+- **docx 字体**：与后端行为一致——字体名写进 OOXML 由 Word 匹配本机字体，未安装时由 Word 回退；
+  PDF 则因字体已内嵌而不受此影响。
 - **docx 照片**：用 stored 方式打包 ZIP，Word 可正常打开；照片以 JPEG 嵌入。
 - **文件文字提取**：docx 的极简 ZIP 读取只处理常见结构；PDF 扫描件无文本层，不支持 OCR。
 - **拖拽排序**：首版未实现列表内拖拽改变条目顺序。
@@ -133,14 +139,14 @@ SQLite3 通过 target 的 `OTHER_LDFLAGS = ("$(inherited)", "-lsqlite3")` 链接
   - 产出的是**未签名 IPA**：用 **SideStore** 可在设备上用你自己的 Apple ID 重签名安装。
   - `macos-15-intel` 是本账号唯一能稳定分配到 runner 的 label（`macos-14`/`latest`/`13` 会报不支持或排队取消）。
 
-**当前状态：三个 job 全绿**（Xcode 16.4 / iPhoneOS18.5 SDK 真编译通过，IPA 约 327 KB）。
+**当前状态：三个 job 全绿**（Xcode 16.4 / iPhoneOS18.5 SDK 真编译通过，IPA 约 12 MB（含内嵌中文字体））。
 
 下载 IPA：[Releases 页](https://github.com/tfcekyxh/myresume/releases/tag/ios-sidestore-latest)
 （`MyResume-SideStore.ipa` + `.sha256`），或对应运行的 Artifacts 区 `MyResume-sidestore-ipa`。
 
 ### 本地静态检查记录
 
-- `swiftc -parse`：29 个 Swift 文件全部通过。
+- `swiftc -parse`：30 个 Swift 文件全部通过。
 - `swiftc -typecheck`：Foundation 模型/工具/解析器、SQLite 存储层、导出器、服务层全部通过（本地 macOS SDK）。
 - `plutil -lint project.pbxproj`：OK。
 - docx 产物实测：ZIP 合法、内部 XML 全部可解析；PDF 产物实测：`file` 识别为 PDF 1.3。

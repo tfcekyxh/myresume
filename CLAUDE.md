@@ -250,9 +250,16 @@ bun run demo:seed        # 只重建演示账号与基线数据
 
 - `Storage/LocalDatabase.swift`：唯一数据源，两张表 `resumes`（含当前草稿 JSON + 证件照 base64）与
   `resume_versions`（只读快照）；提供简历/版本/照片/备份的 CRUD，用 NSLock 保证线程安全。
-- `Storage/LocalDocxExporter.swift`：手写 OOXML（`[Content_Types].xml` / `document.xml` / styles / numbering +
-  照片 drawing），ZIP 用 `Storage/ZipWriter.swift`（stored 免压缩 + CRC32）；版式对齐 shared/style-constants.ts。
-- `Storage/LocalPdfExporter.swift`：CoreGraphics + CoreText（`CTLineDraw`）绘制到 PDF 上下文，用系统字体，不内嵌 TTF。
+- `Storage/LocalDocxExporter.swift`：手写 OOXML，结构与后端 `server/src/docx.ts` **逐项对齐**——章节标题用 run 级
+  `<w:shd>`（只盖文字，不是段落底纹铺满行）、条目标题段落制表位 left 1984/2778 + right 10205（时间右对齐）、
+  每模块独立 numId 从头编号、头部两列无边框表格；ZIP 用 `Storage/ZipWriter.swift`（stored + CRC32）。
+  改这个文件时先读后端 docx.ts 的 document.xml 结构对照。
+- `Storage/LocalPdfExporter.swift`：CoreGraphics + CoreText（`CTLineDraw`）绘制，**逐函数复刻 `server/src/pdf.ts`**——
+  章节标签黑底只盖文字宽+白字+灰下划线、条目标题多栏固定位置+时间右对齐、要点悬挂缩进、自动折行、基线对齐。
+  字体用 `Storage/EmbeddedFont.swift` 从 bundle 注册的 NotoSansSC（见下），CoreGraphics 自动子集化嵌入 PDF。
+  **本地验证必须用 `pdftoppm` 渲染成图片肉眼比对后端导出**（`file` 判断不了 PDF 是否损坏／排版是否错）。
+- `Fonts/NotoSansSC-Regular.ttf` + `-Bold.ttf`（各 10MB，与 server/assets/fonts 同一份）打包进 App，
+  IPA 因此约 12MB。这是「本地导出观感与 Web 版一致」的必要代价——用户明确拒绝云端导出（Railway 慢+鉴权）。
 - `Storage/LocalResumeParser.swift`：文本 → ResumeData 的规则解析（正则抽手机号/邮箱/性别/年龄、识别章节标题、
   按序号/项目符号拆要点），替代原 AI 解析；识别不到的字段留空由用户补。
 - 备份改为全量 JSON（`BackupSnapshot`），不再是 .sqlite 文件；邮件发送改为导出 Word 用户自行发送。
@@ -281,6 +288,8 @@ bun run demo:seed        # 只重建演示账号与基线数据
   `URL` 不 conform `Identifiable`，`.sheet(item:)` 用 `.sheet(isPresented:)` 包装；单 `ToolbarItem` 闭包歧义用 `ToolbarItemGroup`。
 - Swift 5 语言模式坑：`Data(base64Encoded:)` 放在 `optional.flatMap { ... }` 闭包里会类型推断失败
   （`no exact matches in call to initializer`），改成先 `if let base64 = ... { photo = Data(base64Encoded: base64) }`。
+- **PDF 写出必须 `ctx.closePDF()`**：只 `endPage()` 不 close 会产出缺 xref/trailer 的损坏 PDF（`file` 看着像 PDF 但任何阅读器打不开）。本地验证要用 `pdftoppm` 真渲染，别只用 `file` 判断。
+- **内嵌字体资源**：`generate_pbxproj.py` 的 PBXFileReference 必须为每个资源扩展名加分支（如 `.ttf` 要 `lastKnownFileType = file`），否则 build file 悬空引用未定义 ID（Xcode 可能容忍但 CI 的 ID 完整性校验会失败）。字体内嵌到 PDF 靠 `CTFontManagerRegisterGraphicsFont` 从 bundle 注册，再用 PS 名 `NotoSansSC-Regular/Bold` 建 CTFont，CoreGraphics 自动子集化。
 
 ### E2E UI 测试
 

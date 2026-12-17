@@ -197,7 +197,7 @@ jobs:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         with:
           tag_name: ios-sidestore-latest
-          name: MyResume iOS - SideStore (unsigned IPA)
+          name: MyResume iOS v2.0 - 本地单机版 (SideStore unsigned IPA)
           body: |
             未签名的 iOS 构建，来自 `ios-native-app` 分支。
             用 SideStore 安装，它会在设备上用你的 Apple ID 重新签名。

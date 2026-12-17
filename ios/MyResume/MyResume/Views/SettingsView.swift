@@ -9,6 +9,14 @@ struct SettingsView: View {
     @State private var cleared = false
     @State private var error: String?
 
+    /// 从 Info.plist 动态读取版本，避免每次发版改代码。
+    private var versionText: String {
+        let info = Bundle.main.infoDictionary
+        let short = info?["CFBundleShortVersionString"] as? String ?? "?"
+        let build = info?["CFBundleVersion"] as? String ?? "?"
+        return "\(short) (\(build)) · 本地版"
+    }
+
     var body: some View {
         NavigationStack {
             Form {
@@ -34,7 +42,7 @@ struct SettingsView: View {
                 }
 
                 Section("关于") {
-                    LabeledContent("版本", value: "1.0（本地版）")
+                    LabeledContent("版本", value: versionText)
                     LabeledContent("数据存储", value: "仅本机，不联网")
                     Text("全部数据保存在此设备的 App 沙盒内，应用不会向任何服务器发送简历内容。")
                         .font(.caption).foregroundStyle(.secondary)

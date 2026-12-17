@@ -301,9 +301,23 @@ bun run demo:seed        # 只重建演示账号与基线数据
 - CI 只做 `build-for-testing` 编译验证（云端 Intel 模拟器执行 XCUITest 会卡死）；本地执行全部用例用 `bash ios/scripts/run-uitests.sh`，可设 `DEST` 指定模拟器。
 - UI 控件必须加 `accessibilityIdentifier`（约定前缀 `resume.` / `edit.` / `form.` / `versions.`），否则 E2E 无法稳定定位。
 
+### 版本管理（发版必读）
+
+- **版本号单一来源**：`ios/generate_pbxproj.py` 的 `MARKETING_VERSION`（营销版本，如 `2.0`）与
+  `CURRENT_PROJECT_VERSION`（build 号，如 `2`）；`Info.plist` 的 `CFBundleShortVersionString` / `CFBundleVersion`
+  要同步成**一样的字面值**（工程 `GENERATE_INFOPLIST_FILE=NO`，实际以 Info.plist 为准，两处都改避免不一致）。
+  改完必须重跑 `generate_pbxproj.py` + `plutil -lint`。
+- **设置页版本号动态读 Info.plist**（`SettingsView.versionText`），不用改代码。
+- **CI Release 名**在 `.github/workflows/ios-build.yml` 里硬编码了版本号（`name: MyResume iOS v2.0 ...`），发版时记得同步改。
+- **App Icon**：`Assets.xcassets/AppIcon.appiconset/AppIcon-1024.png`（1024×1024，深色底+白纸+黑底标签，
+  用 Swift CoreGraphics 绘制，生成脚本思路见工作日志）；换图标只替换这张 PNG + 保持 Contents.json 的 filename 一致。
+- **git tag**：用 `ios-v<版本>` 前缀（如 `ios-v2.0.0`）与 Web 的 `v1.1`/`v1.2` 区分。tag 打在**对应版本的最终 commit** 上，
+  推送用 `git push origin <tag>`。tag 只是标记，发布下载仍走固定 tag `ios-sidestore-latest`（稳定链接，不要改）。
+
 ### IPA 产物
 
-CI（push 到 `ios-native-app` 触发）产出**未签名 IPA**（纯本地版，SideStore 可在设备上用用户 Apple ID 重签名安装；当前约 327 KB）：
+CI（push 到 `ios-native-app` 触发）产出**未签名 IPA**（纯本地版，SideStore 可在设备上用用户 Apple ID 重签名安装；
+当前约 12 MB——含内嵌 NotoSansSC 字体 20MB；当前版本 2.0 build 2）：
 
 - 构建脚本 `ios/scripts/build-ios-ipa.sh`：`xcodebuild archive` + 手动打包 `Payload/MyResume.app` 成 zip，附 `.sha256`。
 - 下载：Release `ios-sidestore-latest`（`https://github.com/tfcekyxh/myresume/releases/tag/ios-sidestore-latest`），或对应运行的 Artifacts `MyResume-sidestore-ipa`。

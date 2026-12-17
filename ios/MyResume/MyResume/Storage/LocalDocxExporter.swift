@@ -205,8 +205,8 @@ enum LocalDocxExporter {
     /// 章节标题：黑底白字标签——黑底用 run 级底纹（只盖文字，不通栏）+ 紧贴的浅灰下边框。
     private static func sectionTitle(_ title: String, font: String) -> String {
         // 段后留 5pt，下边框紧挨文字；w:space=1 让线贴近文字下沿
-        let ppr = "<w:pPr><w:pBdr><w:bottom w:val=\"single\" w:color=\"BFBFBF\" w:sz=\"6\" w:space=\"1\"/></w:pBdr>" +
-                  "<w:spacing w:before=\"200\" w:after=\"80\" w:line=\"264\"/></w:pPr>"
+        let ppr = "<w:pPr><w:pBdr><w:bottom w:val=\"single\" w:color=\"BFBFBF\" w:sz=\"6\" w:space=\"0\"/></w:pBdr>" +
+                  "<w:spacing w:before=\"200\" w:after=\"80\" w:line=\"240\"/></w:pPr>"
         // shading 放在 run 上：只给文字加底纹，不会铺满整行
         let r = run(title, bold: true, size: halfPoints(14), color: "FFFFFF",
                     shading: "1A1A1A", font: font)

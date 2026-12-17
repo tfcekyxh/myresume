@@ -240,17 +240,20 @@ enum LocalPdfExporter {
         canvas.y += 10 // 模块间距
         canvas.ensure(canvas.lineHeight(font) + canvas.lineHeight(bodyFont) * 2)
         let top = canvas.y
-        let asc = canvas.ascenderRatio(font) * sectionSize
-        let baseline = top + asc
+        // 按字体实际升降部精确计算，让白字底部紧贴标签底（横线），不按行距留大空隙
+        let asc = CTFontGetAscent(font)
+        let desc = CTFontGetDescent(font)
+        let padY: CGFloat = 2        // 文字上下各留 2pt，底部到横线只有 2pt
+        let padX: CGFloat = 5
+        let tagH = asc + desc + padY * 2
+        let baseline = top + padY + asc
         let textW = canvas.width(of: title, font: font)
 
         // 黑底只盖住标题文字（左右各留 5pt padding），不通栏
-        let pad: CGFloat = 5
-        let tagH = canvas.lineHeight(font)
         canvas.context.setFillColor(tagBg)
         canvas.context.fill(CGRect(x: margin, y: canvas.cgY(top + tagH),
-                                   width: textW + pad * 2, height: tagH))
-        canvas.text(title, at: margin + pad, baseline: baseline, font: font, color: tagText)
+                                   width: textW + padX * 2, height: tagH))
+        canvas.text(title, at: margin + padX, baseline: baseline, font: font, color: tagText)
 
         // 横线紧贴标签下沿，铺满内容宽度
         let lineY = top + tagH

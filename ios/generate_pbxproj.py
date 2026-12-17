@@ -165,6 +165,8 @@ for path, group, phase in FILES:
         add(f"\t\t{ref} /* {name} */ = {{isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = {name}; sourceTree = \"<group>\"; }};")
     elif path.endswith(".plist"):
         add(f"\t\t{ref} /* {name} */ = {{isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = {name}; sourceTree = \"<group>\"; }};")
+    elif path.endswith(".ttf"):
+        add(f"\t\t{ref} /* {name} */ = {{isa = PBXFileReference; lastKnownFileType = file; path = {name}; sourceTree = \"<group>\"; }};")
 # UI 测试产品 + 文件引用
 add(f"\t\t{TEST_PRODUCT} /* MyResumeUITests.xctest */ = {{isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = MyResumeUITests.xctest; sourceTree = BUILT_PRODUCTS_DIR; }};")
 for name, _ in TEST_FILES:

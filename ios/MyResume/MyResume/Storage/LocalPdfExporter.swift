@@ -3,7 +3,7 @@ import CoreGraphics
 import CoreText
 
 /// 本地 PDF 导出：现代简约版式（用户在 3 套样例中选定），字体用 App 内嵌的 NotoSansSC。
-/// 风格：深蓝主题色、章节标题为彩色粗体 + 紧贴文字下沿的横线（无黑底）、
+/// 风格：纯黑白灰，靠字重（粗/正常）与灰度做强弱；章节标题黑色粗体 + 紧贴下沿的浅灰横线。
 /// 条目标题加粗 + 时间右对齐、要点编号用主题色、页脚细分隔线。A4 / 1.6cm 边距。
 enum LocalPdfExporter {
     private static let ptPerCm = 72.0 / 2.54
@@ -22,12 +22,13 @@ enum LocalPdfExporter {
     private static let footerSize: CGFloat = 9
     private static let lineSpacing: CGFloat = 1.35
 
-    // 主题色：深蓝 #2A5C9E；正文近黑、时间灰
-    private static let accent = CGColor(red: 0.165, green: 0.361, blue: 0.620, alpha: 1)
-    private static let title = CGColor(red: 0.17, green: 0.24, blue: 0.32, alpha: 1)
-    private static let black = CGColor(red: 0.12, green: 0.12, blue: 0.12, alpha: 1)
-    private static let gray = CGColor(red: 0.45, green: 0.45, blue: 0.45, alpha: 1)
-    private static let faint = CGColor(red: 0.85, green: 0.85, blue: 0.85, alpha: 1)
+    // 纯黑白灰：靠字重（粗/正常）与灰度做强弱，不用彩色。
+    // 黑=标题/条目标题（粗体）、深灰=正文、中灰=时间/联系方式/编号、浅灰=横线
+    private static let title = CGColor(red: 0.10, green: 0.10, blue: 0.10, alpha: 1)   // 近黑，粗体标题
+    private static let black = CGColor(red: 0.20, green: 0.20, blue: 0.20, alpha: 1)   // 深灰，正文
+    private static let gray = CGColor(red: 0.45, green: 0.45, blue: 0.45, alpha: 1)    // 中灰，次要信息
+    private static let faint = CGColor(red: 0.78, green: 0.78, blue: 0.78, alpha: 1)   // 浅灰，横线
+    private static let accent = gray // 编号/横线走中灰，保留名字以少改调用点
 
     // MARK: - 绘制上下文
 
@@ -208,7 +209,7 @@ enum LocalPdfExporter {
     private static func drawHeader(_ data: ResumeData, canvas: Canvas,
                                    bodyFont: CTFont, nameFont: CTFont) {
         let basic = data.basic
-        // 姓名：大字号、深蓝
+        // 姓名：大字号、黑色粗体
         canvas.text(basic.name, at: margin, baseline: canvas.y + canvas.ascenderRatio(nameFont) * nameSize,
                     font: nameFont, color: Self.title)
         canvas.y += canvas.lineHeight(nameFont) * 0.9
@@ -242,10 +243,10 @@ enum LocalPdfExporter {
 
         canvas.text(title, at: margin, baseline: baseline, font: font, color: Self.title)
 
-        // 横线紧贴文字下沿（基线下方 4pt）
+        // 横线紧贴文字下沿（基线下方 4pt），浅灰细线（弱元素）
         let lineY = baseline + 4
-        canvas.context.setStrokeColor(accent)
-        canvas.context.setLineWidth(1.2)
+        canvas.context.setStrokeColor(faint)
+        canvas.context.setLineWidth(0.8)
         canvas.context.move(to: CGPoint(x: margin, y: canvas.cgY(lineY)))
         canvas.context.addLine(to: CGPoint(x: margin + contentW, y: canvas.cgY(lineY)))
         canvas.context.strokePath()

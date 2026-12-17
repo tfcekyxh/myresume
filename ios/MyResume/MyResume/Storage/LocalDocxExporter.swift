@@ -101,15 +101,15 @@ enum LocalDocxExporter {
     // MARK: - 头部
 
     private static func headerSection(_ basic: BasicInfo, photo: Bool, font: String) -> String {
-        // 左列：姓名（深蓝 24pt）+ 求职意向（主题色）+ 联系方式（灰）
+        // 左列：姓名（黑色 24pt 粗体）+ 求职意向（中灰）+ 联系方式（中灰）
         var left = ""
         if !basic.name.isEmpty {
             left += "<w:p><w:pPr><w:spacing w:line=\"264\"/></w:pPr>" +
-                    run(basic.name, bold: true, size: halfPoints(24), color: "2A5C9E", font: font) + "</w:p>"
+                    run(basic.name, bold: true, size: halfPoints(24), color: "1A1A1A", font: font) + "</w:p>"
         }
         if !basic.intention.trimmingCharacters(in: .whitespaces).isEmpty {
             left += "<w:p><w:pPr><w:spacing w:line=\"264\"/></w:pPr>" +
-                    run(basic.intention, color: "2A5C9E", font: font) + "</w:p>"
+                    run(basic.intention, color: "737373", font: font) + "</w:p>"
         }
         let contact = [basic.gender, basic.age, basic.phone, basic.email]
             .filter { !$0.trimmingCharacters(in: .whitespaces).isEmpty }
@@ -202,12 +202,12 @@ enum LocalDocxExporter {
         return "<w:p>\(ppr)\(run(text, font: font))</w:p>"
     }
 
-    /// 章节标题（现代简约样式）：深蓝粗体文字 + 紧贴的主题色下边框（无黑底）。
+    /// 章节标题（现代简约样式）：黑色粗体文字 + 紧贴的浅灰下边框（无黑底）。
     private static func sectionTitle(_ title: String, font: String) -> String {
         // 段后留 5pt，下边框紧挨文字；w:space=1 让线贴近文字下沿
-        let ppr = "<w:pPr><w:pBdr><w:bottom w:val=\"single\" w:color=\"2A5C9E\" w:sz=\"8\" w:space=\"1\"/></w:pBdr>" +
+        let ppr = "<w:pPr><w:pBdr><w:bottom w:val=\"single\" w:color=\"BFBFBF\" w:sz=\"6\" w:space=\"1\"/></w:pBdr>" +
                   "<w:spacing w:before=\"200\" w:after=\"80\" w:line=\"264\"/></w:pPr>"
-        let r = run(title, bold: true, size: halfPoints(14), color: "2A5C9E", font: font)
+        let r = run(title, bold: true, size: halfPoints(14), color: "1A1A1A", font: font)
         return "<w:p>\(ppr)\(r)</w:p>"
     }
 
@@ -293,7 +293,7 @@ enum LocalDocxExporter {
         <w:abstractNum w:abstractNumId="0">
         <w:lvl w:ilvl="0"><w:start w:val="1"/><w:numFmt w:val="decimal"/>
         <w:lvlText w:val="%1."/><w:lvlJc w:val="left"/>
-        <w:rPr><w:color w:val="2A5C9E"/></w:rPr>
+        <w:rPr><w:color w:val="737373"/></w:rPr>
         <w:pPr><w:ind w:left="227" w:hanging="227"/></w:pPr>
         </w:lvl>
         </w:abstractNum>

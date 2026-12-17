@@ -250,14 +250,17 @@ bun run demo:seed        # 只重建演示账号与基线数据
 
 - `Storage/LocalDatabase.swift`：唯一数据源，两张表 `resumes`（含当前草稿 JSON + 证件照 base64）与
   `resume_versions`（只读快照）；提供简历/版本/照片/备份的 CRUD，用 NSLock 保证线程安全。
-- `Storage/LocalDocxExporter.swift`：手写 OOXML，结构与后端 `server/src/docx.ts` **逐项对齐**——章节标题用 run 级
-  `<w:shd>`（只盖文字，不是段落底纹铺满行）、条目标题段落制表位 left 1984/2778 + right 10205（时间右对齐）、
-  每模块独立 numId 从头编号、头部两列无边框表格；ZIP 用 `Storage/ZipWriter.swift`（stored + CRC32）。
-  改这个文件时先读后端 docx.ts 的 document.xml 结构对照。
-- `Storage/LocalPdfExporter.swift`：CoreGraphics + CoreText（`CTLineDraw`）绘制，**逐函数复刻 `server/src/pdf.ts`**——
-  章节标签黑底只盖文字宽+白字+灰下划线、条目标题多栏固定位置+时间右对齐、要点悬挂缩进、自动折行、基线对齐。
-  字体用 `Storage/EmbeddedFont.swift` 从 bundle 注册的 NotoSansSC（见下），CoreGraphics 自动子集化嵌入 PDF。
-  **本地验证必须用 `pdftoppm` 渲染成图片肉眼比对后端导出**（`file` 判断不了 PDF 是否损坏／排版是否错）。
+- **导出样式（用户在 3 套样例中选定）**：纯黑白灰、**不用任何彩色**，靠字重（粗体/正常体）与灰度做强弱。
+  姓名/章节标题=近黑粗体（最强）、条目标题=黑色粗体、正文/要点=深灰、时间/联系方式/编号=中灰、横线=浅灰细线。
+  章节标题的横线**紧贴文字下沿**（基线下方约 4pt）；旧的"黑底白字通栏标签"已废弃。
+  **PDF 与 Word 两端样式必须一致，改样式时两个 Exporter 一起改**。
+- `Storage/LocalDocxExporter.swift`：手写 OOXML——章节标题黑色粗体 + 浅灰下边框（`w:space=1` 让线贴合）、
+  姓名深黑 24pt、条目标题制表位多栏+时间右对齐、每模块独立 numId 从头编号、头部两列无边框表格；
+  ZIP 用 `Storage/ZipWriter.swift`（stored + CRC32）。
+- `Storage/LocalPdfExporter.swift`：CoreGraphics + CoreText（`CTLineDraw`）绘制同款样式——条目标题多栏固定位置+
+  时间右对齐、要点悬挂缩进、自动折行、基线对齐。字体用 `Storage/EmbeddedFont.swift` 从 bundle 注册的
+  NotoSansSC（见下），CoreGraphics 自动子集化嵌入 PDF。
+  **本地验证必须用 `pdftoppm` 渲染成图片肉眼检查**（`file` 判断不了 PDF 是否损坏／排版是否错）。
 - `Fonts/NotoSansSC-Regular.ttf` + `-Bold.ttf`（各 10MB，与 server/assets/fonts 同一份）打包进 App，
   IPA 因此约 12MB。这是「本地导出观感与 Web 版一致」的必要代价——用户明确拒绝云端导出（Railway 慢+鉴权）。
 - `Storage/LocalResumeParser.swift`：文本 → ResumeData 的规则解析（正则抽手机号/邮箱/性别/年龄、识别章节标题、

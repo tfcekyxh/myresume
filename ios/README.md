@@ -31,8 +31,8 @@ ios/MyResume/
       LocalDatabase.swift      SQLite3 封装：resumes + resume_versions 两表，Documents/myresume.sqlite3
       ZipWriter.swift          纯 Foundation ZIP 写入（stored），用于 docx / 备份
       EmbeddedFont.swift       从 bundle 注册内嵌 NotoSansSC（Regular/Bold）到 CoreText
-      LocalDocxExporter.swift  手写 OOXML 生成 docx（结构与后端 docx.ts 逐项对齐）
-      LocalPdfExporter.swift   CoreGraphics + CoreText 生成 PDF（逐函数复刻后端 pdf.ts）
+      LocalDocxExporter.swift  手写 OOXML 生成 docx（现代简约黑白灰样式，见下）
+      LocalPdfExporter.swift   CoreGraphics + CoreText 生成 PDF（同款样式，内嵌字体）
       LocalResumeParser.swift  文本 → ResumeData 的本地规则解析（替代 AI）
     Fonts/
       NotoSansSC-Regular.ttf   内嵌中文字体（10MB，与 server/assets/fonts 同一份）
@@ -90,13 +90,22 @@ SQLite3 通过 target 的 `OTHER_LDFLAGS = ("$(inherited)", "-lsqlite3")` 链接
 | 草稿自动保存 | 1s 防抖整体覆盖本地记录；`scenePhase` 进后台时 flush |
 | 版本存档/恢复 | 本地 `resume_versions` 表，只读快照 |
 | 证件照 | 压缩后 base64 存本地，导出 docx 时嵌入 |
-| 服务端生成 docx | 本地手写 OOXML（`LocalDocxExporter`），结构与后端 docx.ts 逐项对齐：章节标题用 run 级底纹（只盖文字）、制表位多栏+时间右对齐、每模块独立编号实例 |
-| 服务端生成 PDF | 本地 CoreGraphics + CoreText 绘制（`LocalPdfExporter`），逐函数复刻后端 pdf.ts：章节标签黑底白字+灰线、时间右对齐、悬挂缩进；用内嵌 NotoSansSC 字体，任何设备观感一致 |
+| 服务端生成 docx | 本地手写 OOXML（`LocalDocxExporter`），现代简约样式：黑/灰配色、章节标题黑色粗体+浅灰下边框、姓名深黑 24pt、制表位多栏+时间右对齐、每模块独立编号 |
+| 服务端生成 PDF | 本地 CoreGraphics + CoreText 绘制（`LocalPdfExporter`），同款现代简约样式：纯黑白灰、靠粗体/正常体与灰度做强弱、章节标题横线紧贴文字、时间右对齐；用内嵌 NotoSansSC 字体，任何设备观感一致 |
 | AI 结构化解析导入 | 本地规则解析（`LocalResumeParser`），识别联系方式/章节/要点，识别不到的字段留空由用户补 |
 | 浏览器下载 | `UIActivityViewController` 分享到「文件」App |
 | 文件选择 | `UIDocumentPickerViewController`（.txt/.md/.docx/.pdf/.json） |
 | 整库备份 | 全量 JSON 导出/导入（替代原来的 .sqlite 文件） |
 | 邮件发送 | 取消，改为导出 Word 文件由用户自行发送 |
+
+### 导出样式（用户选定）
+
+导出采用「现代简约」风格（用户在 3 套样例中选定，不要彩色）：
+- **纯黑白灰，不用任何彩色**；靠**字重**（粗体/正常体）与**灰度深浅**做强弱区分。
+- 姓名 / 章节标题：近黑粗体（最强）；条目标题（公司/学校/项目名）：黑色粗体。
+- 正文 / 要点：深灰正常体；时间 / 联系方式 / 编号：中灰正常体；横线：浅灰细线。
+- 章节标题的横线**紧贴文字下沿**（基线下方约 4pt），不再像旧版那样离得远；旧版"黑底白字通栏标签"已废弃。
+- PDF 与 Word 两端样式保持一致。改样式时两个 Exporter 要一起改。
 
 ### 已知限制
 
